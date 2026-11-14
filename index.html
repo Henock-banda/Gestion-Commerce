@@ -45,7 +45,7 @@ td.r,th.r{text-align:right}.pos{color:#0a8f5b;font-weight:700}.neg{color:#dc2626
 </style></head><body><div class="wrap" id="app"></div>
 <script src="config.js"></script>
 <script>
-var BV="2.8";
+var BV="2.9";
 function vc(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!=y)return x>y?1:-1}return 0}
 (function(){try{var u=JSON.parse(localStorage.getItem("app_upd")||"null");
 if(u&&u.h&&vc(u.v,BV)>0&&!window.__ap){window.__sw=1;setTimeout(function(){window.__sw=0;window.__ap=1;document.open();document.write(u.h);document.close()},0)}}catch(e){}
@@ -53,7 +53,8 @@ setTimeout(function(){if(window.__ap&&!window.__ok&&!window.__sw){try{localStora
 </script>
 <script>
 if(window.__sw)throw "maj";
-var KEY="gestion_commerce_v2",S,U=null,cur=null,tab="",q="",inv={},invDone=false,tmpPhoto="",polled=false,MODE="local",CFG=window.SB||{},DB=null,busy=false,Qc=null;
+var KEY="gestion_commerce_v2",S,U=null,cur=null,tab="",q="",inv={},invDone=false,tmpPhoto="",polled=false,MODE="local",CFG=cfgInit(),DB=null,busy=false,Qc=null;
+function cfgInit(){var b=window.SB||{};if(b.url&&b.key)return b;try{var l=JSON.parse(localStorage.getItem("sbcfg")||"null");if(l&&l.url&&l.key)return{url:l.url,key:l.key,upd:b.upd}}catch(e){}return b}
 function fmt(n){return Number(n||0).toLocaleString("fr-FR")+" FC"}
 function ub(){try{var u=JSON.parse(localStorage.getItem("app_upd")||"null");if(u&&vc(u.v,BV)>0)return'<div class="card" style="background:#fff7e0"><b>🔄 Nouvelle version '+u.v+' prête.</b> <button class="sm" onclick="location.reload()">Mettre à jour</button></div>'}catch(e){}return""}
 function $(h){document.getElementById("app").innerHTML=ub()+h+'<p class="mut" style="text-align:center;margin:18px 0">Application développée par les jeunes courageux<br>Version '+BV+'</p>'}
@@ -122,10 +123,10 @@ if(!window.claude)return;MODE="claude";claude.use("db").then(function(d){if(!d){
 ["adm","merchants","shops","items","staff","ventes","achats","rapports","paies","depenses"].forEach(function(c){d.collection(c).onSnapshot(HD[c],function(){})});flush();stat()}).catch(function(){MODE="local"})}
 window.addEventListener("online",flush);window.addEventListener("offline",stat);setInterval(flush,20000);
 /* ---------- installation et connexion ---------- */
-function setup(){$('<div class="brand">💊🛒</div><div class="card"><h1 class="ctr">Installation</h1><p class="mut">Premier démarrage : créez le compte de l’administrateur. Identifiant de connexion : <b>admin</b>.</p><input id="nm" placeholder="Nom de l’administrateur"><input id="pi" type="password" inputmode="numeric" placeholder="Code secret (4 caractères min.)"><button onclick="doSetup()">Créer l’administrateur</button></div>')}
+function setup(){$('<div class="brand">💊🛒</div><div class="card"><h1 class="ctr">Installation</h1><p class="mut">Premier démarrage : créez le compte de l’administrateur. Identifiant de connexion : <b>admin</b>.</p><input id="nm" placeholder="Nom de l’administrateur"><input id="pi" type="password" inputmode="numeric" placeholder="Code secret (4 caractères min.)"><button onclick="doSetup()">Créer l’administrateur</button></div><details class="card"><summary style="color:var(--tx)">⚙ Synchronisation</summary>'+syncForm()+'</details>')}
 function doSetup(){var n=g("nm").trim(),p=g("pi").trim();if(!n||p.length<4)return alert("Nom et code (4 caractères min.) requis.");
 S.admin={id:"admin",nom:n,pin:H(p)};S.admin.u=Date.now();save();queue("adm/cfg",S.admin);login()}
-function login(){U=null;cur=null;$('<div class="brand">💊🛒</div><div class="card"><h1 class="ctr">Gestion Commerce</h1><p class="mut">Connectez-vous avec votre identifiant.</p><input id="idf" placeholder="Identifiant" autocapitalize="none" autocomplete="off"><input id="pin" type="password" inputmode="numeric" placeholder="Code secret"><button onclick="doLogin()">Entrer</button>'+(MODE=="local"?'<p class="mut">⚠ Synchronisation non configurée : les comptes restent sur ce téléphone.</p>':'')+'</div>')}
+function login(){U=null;cur=null;$('<div class="brand">💊🛒</div><div class="card"><h1 class="ctr">Gestion Commerce</h1><p class="mut">Connectez-vous avec votre identifiant.</p><input id="idf" placeholder="Identifiant" autocapitalize="none" autocomplete="off"><input id="pin" type="password" inputmode="numeric" placeholder="Code secret"><button onclick="doLogin()">Entrer</button>'+(MODE=="local"?'<p class="mut">⚠ Synchronisation non configurée : les comptes restent sur ce téléphone.</p>':'')+'</div><details class="card"><summary style="color:var(--tx)">⚙ Synchronisation</summary>'+syncForm()+'</details>')}
 function doLogin(){var id=g("idf").trim().toLowerCase(),p=H(g("pin").trim()),m=S.merchants[id],w=S.staff[id],no="Compte non autorisé. Contactez l’administrateur.";
 if(id=="admin"&&S.admin&&S.admin.pin==p){U={role:"A",id:"admin",nom:S.admin.nom};tab="merchants"}
 else if(m&&!m.x&&m.pin==p){if(!m.actif)return alert(no);U={role:"M",id:id,mid:id,nom:m.nom,photo:m.photo};tab="tableau"}
@@ -139,12 +140,23 @@ if(id=="admin"||S.merchants[id]||S.staff[id]){alert("Cet identifiant existe déj
 function mlist(){return Object.keys(S.merchants).map(function(k){return S.merchants[k]}).filter(function(m){return!m.x}).sort(function(a,b){return(a.c||0)-(b.c||0)})}
 function shopsOf(mid){return Object.keys(S.shops).map(function(k){return S.shops[k]}).filter(function(s){return!s.x&&(!mid||s.mid==mid)}).sort(function(a,b){return(a.c||0)-(b.c||0)})}
 /* ---------- administrateur ---------- */
+function qAll(){var have={};S.out.forEach(function(o){have[o.p]=1});var add=function(p,v){if(!have[p]){S.out.push({p:p,v:v});have[p]=1}};
+if(S.admin)add("adm/cfg",S.admin);["merchants","shops","items","staff"].forEach(function(L){Object.keys(S[L]).forEach(function(k){add(L+"/"+k,S[L][k])})});
+[["sales","ventes"],["achats","achats"],["reports","rapports"],["paies","paies"],["depenses","depenses"]].forEach(function(a){S[a[0]].forEach(function(x){add(a[1]+"/"+x.id,x)})});S.pushed=1;save();flush()}
+function qAllBtn(){if(!confirm("Envoyer toutes les données de ce téléphone vers la synchronisation en ligne ?"))return;qAll();alert("Envoi en cours. Gardez internet allumé quelques instants.")}
+function syncForm(){if(MODE=="sb")return'<p>État : <b>✅ Activée</b></p><div class="mut" style="margin-bottom:8px">'+esc(CFG.url)+'</div>'+(S.admin?'<button class="s" onclick="qAllBtn()">Envoyer toutes les données de ce téléphone</button> ':'')+(localStorage.getItem("sbcfg")?'<button class="s" onclick="resetSync()">Changer</button>':'');
+return'<p>État : <b>⚪ Non configurée</b></p><label class="f">Adresse du projet (Project URL)</label><input id="su" placeholder="https://xxxx.supabase.co" autocapitalize="none"><label class="f">Clé publishable</label><input id="sk" placeholder="sb_publishable_…" autocapitalize="none"><button onclick="saveSync()">Tester et activer</button>'}
+function saveSync(){var u=g("su").trim().replace(/\/+$/,""),k=g("sk").trim();if(!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(u))return alert("L’adresse doit ressembler à https://xxxx.supabase.co");if(k.length<20)return alert("Clé incorrecte.");
+var h={apikey:k};if(k.indexOf("eyJ")==0)h.Authorization="Bearer "+k;
+fetch(u+"/rest/v1/docs?select=path&limit=1",{headers:h}).then(function(r){if(!r.ok)throw r.status;try{localStorage.setItem("sbcfg",JSON.stringify({url:u,key:k}))}catch(e){}if(S.admin&&!S.pushed)qAll();alert("Synchronisation activée. L’application va redémarrer.");location.reload()}).catch(function(e){alert("Connexion impossible ("+e+"). Vérifiez l’adresse, la clé et que le SQL a bien été exécuté.")})}
+function resetSync(){if(!confirm("Désactiver la synchronisation de ce téléphone ?"))return;localStorage.removeItem("sbcfg");location.reload()}
+
 function updUrl(){var r=((S.admin&&S.admin.upd)||CFG.upd||"").trim();if(!r)return"";return r.indexOf("http")==0?r:"https://raw.githubusercontent.com/"+r.replace(/^\/+|\/+$/g,"")+"/main/index.html"}
 function chkUpd(man){var u=updUrl();if(!u){if(man)alert("Adresse de mise à jour non configurée.");return}
 if(!navigator.onLine){if(man)alert("Pas de connexion internet.");return}
 fetch(u+"?t="+Date.now(),{cache:"no-store"}).then(function(r){if(!r.ok)throw r.status;return r.text()}).then(function(h){var m=/var BV="([0-9.]+)"/.exec(h);if(!m||h.indexOf("</html>")<0||h.indexOf("function doLogin")<0)throw "fichier invalide";
 if(vc(m[1],BV)>0){localStorage.setItem("app_upd",JSON.stringify({v:m[1],h:h}));if(man){if(confirm("Version "+m[1]+" téléchargée. Redémarrer maintenant ?"))location.reload();else render()}else repaint()}else if(man)alert("Déjà à jour (version "+BV+").")}).catch(function(e){if(man)alert("Vérification impossible ("+e+"). Vérifiez l’adresse et que le dépôt GitHub est public.")})}
-function aMaj(){var a=S.admin;return'<div class="card"><h2>Mise à jour de l’application</h2><p>Version installée : <b>'+BV+'</b></p><label class="f">Dépôt GitHub (ex. Henock-banda/nom-du-depot)</label><input id="ur" value="'+esc(a.upd||"")+'" placeholder="Henock-banda/…" autocapitalize="none"><button class="s" onclick="saveUpd()">Enregistrer l’adresse</button></div><div class="card"><button onclick="chkUpd(1)">🔄 Vérifier et installer la mise à jour</button><p class="mut">Après avoir envoyé le nouveau index.html sur GitHub, attendez environ 5 minutes, puis touchez ce bouton. Les autres téléphones se mettent à jour tout seuls à l’ouverture.</p></div>'}
+function aMaj(){var a=S.admin;return'<div class="card"><h2>Synchronisation en ligne</h2>'+syncForm()+'</div><div class="card"><h2>Mise à jour de l’application</h2><p>Version installée : <b>'+BV+'</b></p><label class="f">Dépôt GitHub (ex. Henock-banda/nom-du-depot)</label><input id="ur" value="'+esc(a.upd||"")+'" placeholder="Henock-banda/…" autocapitalize="none"><button class="s" onclick="saveUpd()">Enregistrer l’adresse</button></div><div class="card"><button onclick="chkUpd(1)">🔄 Vérifier et installer la mise à jour</button><p class="mut">Après avoir envoyé le nouveau index.html sur GitHub, attendez environ 5 minutes, puis touchez ce bouton. Les autres téléphones se mettent à jour tout seuls à l’ouverture.</p></div>'}
 function saveUpd(){S.admin.upd=g("ur").trim();S.admin.u=Date.now();save();queue("adm/cfg",S.admin);alert("Adresse enregistrée.")}
 
 function rAdmin(){setAc("ad");if(["merchants","shops","apercu","maj"].indexOf(tab)<0)tab="merchants";
