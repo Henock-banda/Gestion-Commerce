@@ -46,7 +46,7 @@ td.r,th.r{text-align:right}.pos{color:#0a8f5b;font-weight:700}.neg{color:#dc2626
 </style></head><body><div class="wrap" id="app"></div>
 <script src="config.js"></script>
 <script>
-var BV="2.10";
+var BV="2.11";
 function vc(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!=y)return x>y?1:-1}return 0}
 (function(){try{var u=JSON.parse(localStorage.getItem("app_upd")||"null");
 if(u&&u.h&&vc(u.v,BV)>0&&!window.__ap){window.__sw=1;setTimeout(function(){window.__sw=0;window.__ap=1;document.open();document.write(u.h);document.close()},0)}}catch(e){}
@@ -362,6 +362,167 @@ L.forEach(function(s){h+='<div class="row"><div class="g"><b>'+ic(s)+' '+esc(s.n
 if(!L.length)h+='<p class="mut">Aucun établissement.</p>';return h+'</div>'+(L.length?danger(L):'')}
 function vProfil(){var m=S.merchants[U.id];return'<div class="card"><h2>Mon identité</h2><input id="nm" value="'+esc(m.nom)+'"><input id="pn" value="'+esc(m.tel)+'" placeholder="Téléphone"><label class="mut">Photo</label><input type="file" accept="image/*" onchange="photo(this,function(d){var m=S.merchants[U.id];m.photo=d;U.photo=d;put(\'merchants\',m);render()})"><input id="np" type="password" inputmode="numeric" placeholder="Nouveau code (laisser vide pour ne pas changer)"><button onclick="saveProf()">Enregistrer</button></div>'}
 function saveProf(){var m=S.merchants[U.id],p=g("np").trim();if(p&&p.length<4)return alert("Code trop court.");m.nom=g("nm").trim()||m.nom;m.tel=g("pn");if(p)m.pin=H(p);U.nom=m.nom;put("merchants",m);render()}
+
+/* ===== Extension pharmacie + gestion des enregistrements (ajout non destructif) ===== */
+var salePick=null;
+function isPh(){return !!(S.shops[cur]&&S.shops[cur].type=="ph")}
+function phFactor(p){return Math.max(1,Math.floor(+p.perBox||1))*Math.max(1,Math.floor(+p.perBlister||1))}
+function phStock(p){return Math.max(0,Math.floor((p.base||0)-(qmap().d[p.s+"_"+p.n]||0)))}
+function phParts(p){
+ var t=phStock(p),perB=Math.max(1,Math.floor(+p.perBlister||1)),perBox=Math.max(1,Math.floor(+p.perBox||1)),box=perB*perBox;
+ var b=Math.floor(t/box);t-=b*box;var pl=Math.floor(t/perB);t-=pl*perB;
+ return {box:b,blister:pl,tablet:t,total:phStock(p)};
+}
+function phQty(box,blister,tablet,p){
+ return (Math.max(0,box)*p.perBox*p.perBlister)+(Math.max(0,blister)*p.perBlister)+Math.max(0,tablet);
+}
+function stk(p){if(p.pharma){var z=phParts(p);return z.box+" boîte(s) · "+z.blister+" plaquette(s) · "+z.tablet+" comprimé(s) ("+z.total+" au total)"}return sg(p)+" gros · "+sd(p)+" détail"}
+function val(p){if(p.pharma)return phStock(p)*(+p.buyTablet||0);return sg(p)*(p.gros||0)+sd(p)*(p.detail||0)}
+function pform(){
+ var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nw=m=="new",ad=m=="add",ph=isPh(),
+ f=function(id,l,v,t){if(typeof v=="number")v=Math.round(v*100)/100;return'<label class="f">'+l+'</label><input id="'+id+'" '+(t||'type="number" min="0"')+' value="'+esc(v==null?"":v)+'">'};
+ if(ph){
+  var z=p&&p.pharma?phParts(p):{box:0,blister:0,tablet:0};
+  return '<div class="card"><h2>'+(nw?"Nouveau médicament":ad?"Ajouter du stock":"Modifier le médicament")+'</h2><label class="f">N° produit</label><input value="'+(nw?"PH-"+pad(nextN())+" (automatique)":code(p)+" (ne change jamais)")+'" disabled>'+f("f_nom","Nom du médicament",p?p.nom:"",'type="text"')+
+  '<h2>Composition du conditionnement</h2>'+f("f_perbox","Nombre de plaquettes par boîte",p&&p.pharma?p.perBox:"")+
+  f("f_perblister","Nombre de comprimés par plaquette",p&&p.pharma?p.perBlister:"")+
+  '<p class="mut">Le stock est calculé automatiquement en comprimés : boîtes × plaquettes/boîte × comprimés/plaquette, plus les plaquettes et comprimés isolés.</p>'+
+  '<h2>'+(ad?"Quantité à ajouter":"Stock initial / stock actuel")+'</h2>'+
+  f("f_box","Nombre de boîtes",ad?"":(p&&!p.pharma?sg(p):z.box))+f("f_blister","Nombre de plaquettes",ad?"":z.blister)+f("f_tablet","Nombre de comprimés",ad?"":(p&&!p.pharma?sd(p):z.tablet))+
+  '<h2>Prix d’achat (FC)</h2>'+f("f_buytablet","Prix d’achat par comprimé",p&&p.pharma?p.buyTablet:"")+
+  '<h2>Prix de vente (FC)</h2>'+f("f_pricebox","Prix de vente par boîte",p&&p.pharma?p.priceBox:"")+
+  f("f_priceblister","Prix de vente par plaquette",p&&p.pharma?p.priceBlister:"")+
+  f("f_pricetablet","Prix de vente par comprimé",p&&p.pharma?p.priceTablet:"")+
+  '<button onclick="saveP()">Valider</button>'+(pf?' <button class="s" onclick="pf=null;render()">Annuler</button>':'')+
+  (ad?'<p class="mut">Les nouvelles quantités seront ajoutées au stock existant.</p>':'')+'</div>';
+ }
+ return '<div class="card"><h2>'+(nw?"Nouveau produit":ad?"Ajouter du stock":"Modifier le produit")+'</h2><label class="f">N° produit</label><input value="'+(nw?"BQ-"+pad(nextN())+" (automatique)":code(p)+" (ne change jamais)")+'" disabled>'+f("f_nom","Nom du produit",p?p.nom:"",'type="text"')+
+ f("f_qg",ad?"Quantité en gros à ajouter":"Quantité en gros",nw||ad?"":sg(p))+f("f_qd",ad?"Quantité en détail à ajouter":"Quantité en détail",nw||ad?"":sd(p))+
+ f("f_ag","Prix d’achat en gros",p?AG(p):"")+f("f_ad","Prix d’achat en détail",p?AD(p):"")+f("f_pg","Prix de vente en gros",p?p.gros:"")+f("f_pd","Prix de vente en détail",p?p.detail:"")+
+ '<button onclick="saveP()">Valider</button>'+(pf?' <button class="s" onclick="pf=null;render()">Annuler</button>':'')+'</div>';
+}
+function saveP(){
+ var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nom=g("f_nom").trim(),t=Date.now();
+ if(!nom)return alert("Le nom du produit est requis.");
+ if(m=="new"){var ex=shopItems().filter(function(z){return z.nom.toLowerCase()==nom.toLowerCase()})[0];if(ex){p=ex;m="add"}}
+ if(isPh()){
+  var perBox=Math.floor(+g("f_perbox"))|| (p&&p.pharma?p.perBox:0),perBlister=Math.floor(+g("f_perblister"))||(p&&p.pharma?p.perBlister:0);
+  if(perBox<1||perBlister<1)return alert("Indiquez le nombre de plaquettes par boîte et de comprimés par plaquette.");
+  var bx=Math.floor(+g("f_box"))||0,bl=Math.floor(+g("f_blister"))||0,ta=Math.floor(+g("f_tablet"))||0;
+  if(bx<0||bl<0||ta<0)return alert("Les quantités ne peuvent pas être négatives.");
+  var buy=+g("f_buytablet")||0,pb=+g("f_pricebox")||0,pl=+g("f_priceblister")||0,pt=+g("f_pricetablet")||0;
+  if(!(pb>0)&&!(pl>0)&&!(pt>0))return alert("Indiquez au moins un prix de vente.");
+  if(!p){var n=nextN(),sh=S.shops[cur];sh.cnt=n;put("shops",sh);p={id:cur+"_"+n,s:cur,n:n,cid:"c"+t.toString(36)+Math.random().toString(36).slice(2,6),nom:nom,bg:0,base:0,bt:t+1}}
+  var addUnits=bx*perBox*perBlister+bl*perBlister+ta;
+  if(m=="add"&&p.pharma)p.base=phStock(p)+addUnits;
+  else if(m=="add"&&p&&!p.pharma)p.base=sg(p)*perBox*perBlister+sd(p)+addUnits;
+  else {p.base=addUnits}
+  p.bg=0;p.bt=t+1;p.nom=nom;p.pharma=1;p.perBox=perBox;p.perBlister=perBlister;
+  p.buyTablet=buy;p.priceBox=pb;p.priceBlister=pl;p.priceTablet=pt;
+  /* Prix historiques compatibles avec les écrans généraux */
+  p.ag=buy;p.ad=buy;p.ach=buy;p.gros=pb;p.detail=pt;
+  put("items",p);
+  if(addUnits>0&&m!="edit"){var a={id:"a"+t+Math.random().toString(36).slice(2,5),s:cur,n:p.n,nom:p.nom,pc:p.cid,qg:0,qd:addUnits,cout:Math.round(addUnits*buy*100)/100,by:U.nom,d:t,pharma:1,boxes:bx,blisters:bl,tablets:ta};S.achats.push(a);queue("achats/"+a.id,a)}
+  pf=null;render();return;
+ }
+ var qg=+g("f_qg")||0,qd=+g("f_qd")||0,ag=pv("f_ag",p?AG(p):0),ad=pv("f_ad",p?AD(p):0),pg=pv("f_pg",p?p.gros||0:0),pd=pv("f_pd",p?p.detail:0);
+ if(!(pd>0)&&!(pg>0))return alert("Indiquez au moins un prix de vente.");
+ if(!p){var n=nextN(),sh=S.shops[cur];sh.cnt=n;put("shops",sh);p={id:cur+"_"+n,s:cur,n:n,cid:"c"+t.toString(36)+Math.random().toString(36).slice(2,6),nom:nom,bg:qg,base:qd,bt:t+1}}
+ else if(m=="add"){p.bg=sg(p)+qg;p.base=sd(p)+qd;p.bt=t+1}
+ else{p.nom=nom;p.bg=qg;p.base=qd;p.bt=t+1}
+ p.ag=ag;p.ad=ad;p.ach=ag;p.gros=pg;p.detail=pd;put("items",p);
+ if(m!="edit"&&(qg>0||qd>0)){var a={id:"a"+t+Math.random().toString(36).slice(2,5),s:cur,n:p.n,nom:p.nom,pc:p.cid,qg:qg,qd:qd,cout:Math.round((qg*ag+qd*ad)*100)/100,by:U.nom,d:t};S.achats.push(a);queue("achats/"+a.id,a)}
+ pf=null;render();
+}
+function vProduits(){
+ var L=list(),h=pform()+'<div class="card"><h2>Mes produits</h2>'+sb();
+ L.forEach(function(p){
+  if(p.pharma){var z=phParts(p);h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · Stock : '+stk(p)+'<br>Prix vente : boîte '+fmt(p.priceBox)+' · plaquette '+fmt(p.priceBlister)+' · comprimé '+fmt(p.priceTablet)+'</div></div><button class="sm" onclick="startPf(\'add\','+p.n+')">Ajouter</button><button class="s sm" onclick="startPf(\'edit\','+p.n+')">Modifier</button><button class="r sm" onclick="delProduct(\''+p.id+'\')">Supprimer</button></div>'}
+  else h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> Stock : '+stk(p)+'<br>Achat : '+fmt(AG(p))+' / '+fmt(AD(p))+'<br>Vente : '+fmt(p.gros)+' / '+fmt(p.detail)+' <i>(gros / détail)</i></div></div><button class="sm" onclick="startPf(\'add\','+p.n+')">Ajouter</button><button class="s sm" onclick="startPf(\'edit\','+p.n+')">Modifier</button><button class="r sm" onclick="delProduct(\''+p.id+'\')">Supprimer</button></div>';
+ });
+ if(!L.length)h+='<p class="mut">Aucun produit.</p>';return h+'</div>';
+}
+function vVendre(){
+ var L=list(),h='<div class="card">'+sb()+'<div class="mut">Choisissez un produit, puis indiquez le conditionnement et la quantité à vendre.</div>';
+ L.forEach(function(p){
+  if(p.pharma){var z=phParts(p),available=[];
+   if(z.box>0)available.push("Boîtes : "+z.box);if(z.blister>0)available.push("Plaquettes : "+z.blister);if(z.tablet>0)available.push("Comprimés : "+z.tablet);
+   h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+available.join(" · ")+'<br>Boîte '+fmt(p.priceBox)+' | Plaquette '+fmt(p.priceBlister)+' | Comprimé '+fmt(p.priceTablet)+'</div></div><button class="sm" onclick="startSalePh('+p.n+')">Vendre</button></div>';
+  }else{var D=sd(p),G=sg(p);h+='<div class="row"><input type="checkbox" '+(D<=0?"disabled":"")+' onchange="sell('+p.n+')"><div class="g '+(D<=0&&G<=0?"sold":"")+'"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> '+stk(p)+'</div></div><div style="text-align:right"><b>'+fmt(p.detail)+'</b>'+(G>0&&p.gros?'<br><button class="s sm" onclick="sell('+p.n+',1)">Gros '+fmt(p.gros)+'</button>':'')+'</div></div>'}
+ });
+ if(!L.length)h+='<p class="mut">Aucun produit.</p>';h+='</div>';
+ if(salePick){var p=S.items[cur+"_"+salePick.n],typ=salePick.typ||"box",unit={box:"Boîte",blister:"Plaquette",tablet:"Comprimé"}[typ],price=p?({box:p.priceBox,blister:p.priceBlister,tablet:p.priceTablet}[typ]):0;
+  h+='<div class="card"><h2>Vendre : '+esc(p?p.nom:"")+'</h2><label class="f">Vendre par</label><select id="sale_unit" onchange="salePick.typ=this.value;render()"><option value="box" '+(typ=="box"?"selected":"")+'>Boîte</option><option value="blister" '+(typ=="blister"?"selected":"")+'>Plaquette</option><option value="tablet" '+(typ=="tablet"?"selected":"")+'>Comprimé</option></select><label class="f">Quantité à acheter (en chiffres)</label><input id="sale_qty" type="number" min="1" step="1" value="'+(salePick.qty||1)+'" oninput="salePick.qty=this.value;calcPhTotal()"><div class="mut">Prix unitaire : '+fmt(price)+'</div><p class="tot" id="sale_total">Total : '+fmt(price*(+salePick.qty||1))+'</p><button onclick="commitSalePh()">Confirmer la vente</button> <button class="s" onclick="salePick=null;render()">Annuler</button></div>';
+ }
+ return h;
+}
+function startSalePh(n){salePick={n:n,typ:"box",qty:1};render()}
+function calcPhTotal(){var p=salePick&&S.items[cur+"_"+salePick.n];if(!p)return;var u=g("sale_unit")||salePick.typ,q=Math.max(0,Math.floor(+g("sale_qty")||0)),pr=({box:p.priceBox,blister:p.priceBlister,tablet:p.priceTablet}[u]||0),e=document.getElementById("sale_total");if(e)e.textContent="Total : "+fmt(pr*q)}
+function commitSalePh(){
+ var p=salePick&&S.items[cur+"_"+salePick.n];if(!p||!p.pharma)return;
+ var typ=g("sale_unit")||salePick.typ,qty=Math.floor(+g("sale_qty")||0);if(qty<1)return alert("Saisissez une quantité valide.");
+ var factor=typ=="box"?p.perBox*p.perBlister:typ=="blister"?p.perBlister:1,units=qty*factor,stock=phStock(p);
+ if(units>stock)return alert("Stock insuffisant. Disponible : "+stk(p));
+ var price=({box:p.priceBox,blister:p.priceBlister,tablet:p.priceTablet}[typ]||0);if(!(price>0))return alert("Le prix de vente pour ce conditionnement n'est pas défini.");
+ var x={id:"s"+Date.now()+Math.random().toString(36).slice(2,6),s:p.s,n:p.n,nom:p.nom,prix:price*qty,cost:Math.round(units*(+p.buyTablet||0)*100)/100,qd:units,qg:0,pc:p.cid,by:U.role=="M"?"Commerçant":U.nom,wid:U.id,d:Date.now(),pharma:1,sellUnit:typ,sellQty:qty,unitLabel:typ=="box"?"boîte":typ=="blister"?"plaquette":"comprimé",unitPrice:price};
+ S.sales.push(x);queue("ventes/"+x.id,x);salePick=null;render();
+}
+function delProduct(id){
+ var p=S.items[id];if(!p||!(U.role=="M"||U.role=="A"))return;
+ if(!confirm("Archiver le produit « "+p.nom+" » ? Les anciennes ventes seront conservées."))return;
+ p.x=1;put("items",p);if(pf&&pf.n==p.n)pf=null;render();
+}
+function shopItems(){return Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return p.s==cur&&!p.x})}
+function delSale(id){
+ var x=S.sales.filter(function(z){return z.id==id})[0];if(!x||!(U.role=="M"||U.role=="A"))return;
+ if(!confirm("Supprimer cette vente ? Le stock correspondant sera automatiquement rétabli."))return;
+ S.sales=S.sales.filter(function(z){return z.id!=id});queue("ventes/"+id,{id:id,_deleted:true,u:Date.now()});render();
+}
+function editSale(id){
+ var x=S.sales.filter(function(z){return z.id==id})[0];if(!x||!(U.role=="M"||U.role=="A"))return;
+ var v=prompt("Modifier le montant de cette vente (FC). La quantité et le stock ne changeront pas.",x.prix);
+ if(v===null)return;var n=+v;if(!(n>=0))return alert("Montant invalide.");x.prix=n;x.u=Date.now();queue("ventes/"+id,x);render();
+}
+function vVentes(){
+ var M=U.role=="M"||U.role=="A",L=S.sales.filter(function(s){return (U.role=="A"||s.s==cur)&&(M||s.wid==U.id)}).sort(function(a,b){return b.d-a.d}),tot=0,ben=0;
+ L.forEach(function(s){tot+=s.prix;ben+=s.prix-(s.cost||0)});
+ var h='<div class="card"><p class="tot">Total ventes : '+fmt(tot)+'</p>'+(M?'<div class="mut">Marge brute estimée : '+fmt(ben)+'</div>':'')+'</div><div class="card">';
+ L.slice(0,300).forEach(function(s){
+  var d=new Date(s.d),it=S.items[s.s+"_"+s.n],desc=s.pharma?(s.sellQty+" "+s.unitLabel+(s.sellQty>1?"s":"")):qtxt(s.qg||0,s.qg?(s.qd||0):(s.qd==null?1:s.qd));
+  h+='<div class="row"><div class="g"><b>'+esc(s.nom)+'</b><div class="mut">'+(it?code(it):"")+' · '+esc(desc)+' · '+esc(s.by)+' · '+d.toLocaleDateString("fr-FR")+' '+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</div></div><div style="text-align:right"><b>'+fmt(s.prix)+'</b>'+(M?'<br><button class="s sm" onclick="editSale(\''+s.id+'\')">Modifier</button> <button class="r sm" onclick="delSale(\''+s.id+'\')">Supprimer</button>':'')+'</div></div>';
+ });
+ if(!L.length)h+='<p class="mut">Aucune vente.</p>';return h+'</div>';
+}
+
+/* Synchronisation des modifications/suppressions de ventes entre appareils */
+HD.ventes=function(sn){
+ var changed=0;
+ sn.docs.forEach(function(doc){
+  var v=doc.data();if(!v||!v.id)return;
+  var i=S.sales.findIndex(function(x){return x.id==v.id});
+  if(v._deleted){if(i>=0){S.sales.splice(i,1);changed=1}return}
+  if(i<0){S.sales.push(v);changed=1}
+  else if((v.u||v.d||0)>(S.sales[i].u||S.sales[i].d||0)){S.sales[i]=v;changed=1}
+ });
+ if(changed){save();repaint()}
+};
+
+/* Admin : accès global en lecture/gestion des produits et ventes, sans déplacer les données */
+function aAllProducts(){
+ var L=Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return !p.x}),h=(pf?pform():'')+'<div class="card"><h2>Tous les produits</h2>';
+ L.forEach(function(p){var sh=S.shops[p.s],m=sh&&S.merchants[sh.mid];h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+esc(sh?sh.nom:"Établissement supprimé")+' · '+esc(m?m.nom:"")+'<br>'+stk(p)+'</div></div><button class="s sm" onclick="adminEditProduct(\''+p.s+'\','+p.n+')">Modifier</button><button class="r sm" onclick="delProductAdmin(\''+p.id+'\')">Supprimer</button></div>'});
+ if(!L.length)h+='<p class="mut">Aucun produit enregistré.</p>';return h+'</div>';
+}
+function adminEditProduct(shop,n){cur=shop;pf={mode:"edit",n:n};rAdmin()}
+function delProductAdmin(id){var p=S.items[id];if(!p)return;if(!confirm("Archiver « "+p.nom+" » ?"))return;p.x=1;put("items",p);render()}
+function aAllSales(){var old=cur,h='<div class="card"><h2>Toutes les ventes</h2>';var L=S.sales.slice().sort(function(a,b){return b.d-a.d});L.slice(0,500).forEach(function(x){var sh=S.shops[x.s],m=sh&&S.merchants[sh.mid];h+='<div class="row"><div class="g"><b>'+esc(x.nom)+'</b><div class="mut">'+esc(sh?sh.nom:"")+' · '+esc(m?m.nom:"")+' · '+new Date(x.d).toLocaleString("fr-FR")+'</div></div><b>'+fmt(x.prix)+'</b><button class="s sm" onclick="editSale(\''+x.id+'\')">Modifier</button><button class="r sm" onclick="delSale(\''+x.id+'\')">Supprimer</button></div>'});if(!L.length)h+='<p class="mut">Aucune vente.</p>';return h+'</div>'}
+var _oldRAdmin=rAdmin;
+function rAdmin(){
+ setAc("ad");if(["merchants","shops","apercu","maj","allproducts","allsales"].indexOf(tab)<0)tab="merchants";
+ var names=[["merchants","Commerçants"],["shops","Établissements"],["allproducts","Produits"],["allsales","Ventes"],["apercu","Aperçu"],["maj","Mise à jour"]];
+ var h=head()+tabs(names)+({merchants:aMer,shops:aSh,apercu:aAp,maj:aMaj,allproducts:aAllProducts,allsales:aAllSales})[tab]();$(h);setTimeout(stat,0);
+}
+
 load();pull();
 if(S.admin)login();else{$('<div class="card"><h1>Chargement…</h1><p class="mut">Recherche des données en ligne.</p></div>');
 setTimeout(function(){chkUpd(0)},4000);setInterval(function(){chkUpd(0)},1800000);
