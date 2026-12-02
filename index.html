@@ -46,7 +46,7 @@ td.r,th.r{text-align:right}.pos{color:#0a8f5b;font-weight:700}.neg{color:#dc2626
 </style></head><body><div class="wrap" id="app"></div>
 <script src="config.js"></script>
 <script>
-var BV="2.11";
+var BV="2.12";
 function vc(a,b){a=String(a).split(".");b=String(b).split(".");for(var i=0;i<4;i++){var x=+a[i]||0,y=+b[i]||0;if(x!=y)return x>y?1:-1}return 0}
 (function(){try{var u=JSON.parse(localStorage.getItem("app_upd")||"null");
 if(u&&u.h&&vc(u.v,BV)>0&&!window.__ap){window.__sw=1;setTimeout(function(){window.__sw=0;window.__ap=1;document.open();document.write(u.h);document.close()},0)}}catch(e){}
@@ -54,7 +54,30 @@ setTimeout(function(){if(window.__ap&&!window.__ok&&!window.__sw){try{localStora
 </script>
 <script>
 if(window.__sw)throw "maj";
-var KEY="gestion_commerce_v2",S,U=null,cur=null,tab="",q="",inv={},invDone=false,tmpPhoto="",polled=false,MODE="local",CFG=cfgInit(),DB=null,busy=false,Qc=null;
+var KEY="gestion_commerce_v2",E={},sp=null,S,U=null,cur=null,tab="",q="",inv={},invDone=false,tmpPhoto="",polled=false,MODE="local",CFG=cfgInit(),DB=null,busy=false,Qc=null;
+var EK=["sales","achats","reports","paies","depenses","dettes","remb"];
+function rebuildE(){EK.forEach(function(k){E[k]=(S[k]||[]).filter(function(x){return!x.xd})})}
+function applyOv(){if(!S.modifs||!S.modifs.length)return;var ev=S.modifs.slice().sort(function(a,b){return a.d-b.d||(a.id<b.id?-1:1)}),ix={};
+ev.forEach(function(e){var A=S[e.col];if(!A)return;var m=ix[e.col];if(!m){m=ix[e.col]={};A.forEach(function(x){m[x.id]=x})}var t=m[e.tid];if(!t)return;if(e.typ=="del")t.xd=1;else if(e.patch)for(var k in e.patch)t[k]=e.patch[k]})}
+function canEd(){return!!U&&U.role=="M"}
+function acts(col,id,noEdit){return canEd()?'<span style="white-space:nowrap">'+(noEdit?'':'<button class="s sm" onclick="editX(\''+col+'\',\''+id+'\')">✎</button> ')+'<button class="r sm" onclick="delX(\''+col+'\',\''+id+'\')">🗑</button></span>':''}
+function modif(col,tid,typ,patch){var e={id:"m"+Date.now()+Math.random().toString(36).slice(2,5),col:col,tid:tid,typ:typ,patch:patch||null,by:U.nom,d:Date.now()};S.modifs.push(e);applyOv();queue("modifs/"+e.id,e);render()}
+function findX(col,id){return S[col].filter(function(x){return x.id==id})[0]}
+function delX(col,id){if(!confirm("Supprimer cet élément ? La suppression sera enregistrée."))return;
+if(col=="sales"){var x=findX(col,id),p=x&&S.items[x.s+"_"+x.n];if(p&&x.d<p.bt&&!(x.pc&&p.cid&&x.pc!=p.cid)){if(isPh(p))p.bc=PH(p).bc+cons(x,p);else{p.bg=(p.bg||0)+(x.qg||0);p.base=(p.base||0)+(x.qg?(x.qd||0):(x.qd==null?1:x.qd))}put("items",p)}}
+modif(col,id,"del")}
+function editX(col,id){var x=findX(col,id);if(!x)return;var p={};
+if(col=="sales"){var v=prompt("Nouveau montant de la vente (FC)",x.prix);if(v===null||!(+v>=0))return;p.prix=+v}
+else if(col=="depenses"){var a=prompt("Motif",x.motif);if(a===null)return;var b=prompt("Montant (FC)",x.montant);if(b===null||!(+b>0))return;p.motif=a.trim()||x.motif;p.montant=+b}
+else if(col=="dettes"){var n=prompt("Nom de l’emprunteur",x.nom);if(n===null)return;var t=prompt("Numéro de téléphone",x.tel||"");if(t===null)return;var pr=prompt("Produit emprunté",x.produit||"");if(pr===null)return;var m=prompt("Montant (FC)",x.montant);if(m===null||!(+m>0))return;p={nom:n.trim()||x.nom,tel:t.trim(),produit:pr.trim(),montant:+m}}
+else if(col=="paies"){var v2=prompt("Montant payé (FC)",x.montant);if(v2===null||!(+v2>0))return;p.montant=+v2}
+else return;modif(col,id,"edit",p)}
+function delP(n){var p=S.items[cur+"_"+n];if(!p||!confirm("Supprimer le produit « "+p.nom+" » ? Ses ventes passées sont conservées."))return;p.x=1;put("items",p);render()}
+function editW(id){var w=S.staff[id],v=prompt("Nom de l’ouvrier",w.nom);if(v===null||!v.trim())return;w.nom=v.trim();put("staff",w);render()}
+function renS(id){var z=S.shops[id],v=prompt("Nouveau nom de l’établissement",z.nom);if(v===null||!v.trim())return;z.nom=v.trim();put("shops",z);render()}
+function editM(id){var m=S.merchants[id],a=prompt("Nom du commerçant",m.nom);if(a===null||!a.trim())return;var t=prompt("Téléphone",m.tel||"");if(t===null)return;m.nom=a.trim();m.tel=t.trim();put("merchants",m);render()}
+function delM(id){var m=S.merchants[id],t=prompt("⚠ Suppression du commerçant « "+m.nom+" ».\nPour confirmer, tapez son identifiant : "+id);if(t===null)return;if(t.trim().toLowerCase()!=id)return alert("Identifiant incorrect. Suppression annulée.");if(!confirm("Dernière confirmation : supprimer « "+m.nom+" » ?"))return;m.x=1;put("merchants",m);render()}
+
 function cfgInit(){var b=window.SB||{};if(b.url&&b.key)return b;try{var l=JSON.parse(localStorage.getItem("sbcfg")||"null");if(l&&l.url&&l.key)return{url:l.url,key:l.key,upd:b.upd}}catch(e){}return b}
 function fmt(n){return Number(n||0).toLocaleString("fr-FR")+" FC"}
 function ub(){try{var u=JSON.parse(localStorage.getItem("app_upd")||"null");if(u&&vc(u.v,BV)>0)return'<div class="card" style="background:#fff7e0"><b>🔄 Nouvelle version '+u.v+' prête.</b> <button class="sm" onclick="location.reload()">Mettre à jour</button></div>'}catch(e){}return""}
@@ -62,21 +85,35 @@ function $(h){document.getElementById("app").innerHTML=ub()+h+'<p class="mut" st
 function g(i){var e=document.getElementById(i);return e?e.value:""}
 function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function H(s){var a=3735928559,b=1103547991,i,c;for(i=0;i<s.length;i++){c=s.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);return"h:"+(a>>>0).toString(36)+(b>>>0).toString(36)}
-function load(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(S){S.achats=S.achats||[];S.reports=S.reports||[];S.paies=S.paies||[];S.depenses=S.depenses||[];S.cfd=S.cfd||{};S.dettes=S.dettes||[];S.remb=S.remb||[]}
-if(!S)S={admin:null,merchants:{},shops:{},items:{},staff:{},sales:[],out:[]};S.achats=S.achats||[];S.reports=S.reports||[];S.paies=S.paies||[];S.depenses=S.depenses||[];S.cfd=S.cfd||{};S.dettes=S.dettes||[];S.remb=S.remb||[]}
-function save(){Qc=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("Stockage plein ou indisponible.")}}
+function load(){load0();applyOv();rebuildE()}
+function load0(){try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(S){S.achats=S.achats||[];S.reports=S.reports||[];S.paies=S.paies||[];S.depenses=S.depenses||[];S.cfd=S.cfd||{};S.dettes=S.dettes||[];S.remb=S.remb||[];S.modifs=S.modifs||[]}
+if(!S)S={admin:null,merchants:{},shops:{},items:{},staff:{},sales:[],out:[]};S.achats=S.achats||[];S.reports=S.reports||[];S.paies=S.paies||[];S.depenses=S.depenses||[];S.cfd=S.cfd||{};S.dettes=S.dettes||[];S.remb=S.remb||[];S.modifs=S.modifs||[]}
+function save(){Qc=null;rebuildE();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert("Stockage plein ou indisponible.")}}
 function setAc(t){var c={bq:["#f59e0b","#f97316"],ad:["#6366f1","#8b5cf6"]}[t]||["#0e9f6e","#14b8a6"],st=document.documentElement.style;st.setProperty("--ac",c[0]);st.setProperty("--ac2",c[1])}
 function pad(n){return String(n).padStart(4,"0")}
 function ic(s){return s.type=="bq"?"🛒":"💊"}
 function code(p){var s=S.shops[p.s];return(s&&s.type=="bq"?"BQ-":"PH-")+pad(p.n)}
-function qmap(){if(Qc)return Qc;Qc={g:{},d:{}};S.sales.forEach(function(x){var k=x.s+"_"+x.n,p=S.items[k];if(p&&x.d>=p.bt&&!(x.pc&&p.cid&&x.pc!=p.cid)){Qc.g[k]=(Qc.g[k]||0)+(x.qg||0);Qc.d[k]=(Qc.d[k]||0)+(x.qg?(x.qd||0):(x.qd==null?1:x.qd))}});return Qc}
+function isPh(p){var z=S.shops[p.s];return!!z&&z.type=="ph"}
+function isPhShop(){var z=S.shops[cur];return!!z&&z.type=="ph"}
+function PH(p){var cp=p.cp||p.par||1,pb=p.pb||1;return{pb:pb,cp:cp,cb:pb*cp,bc:p.bc!=null?p.bc:(p.bg||0)*cp+(p.base||0)}}
+function PX(p){var h=PH(p);return{b:p.pxb!=null?p.pxb:(p.gros||0),p:p.pxp!=null?p.pxp:(p.gros||0)/h.pb,c:p.pxc!=null?p.pxc:(p.detail||0)}}
+function PA(p){var h=PH(p),b=p.ab!=null?p.ab:(p.ag!=null?p.ag:(p.ach||0)),pl=p.ap!=null?p.ap:b/h.pb;return{b:b,p:pl,c:p.ac!=null?p.ac:pl/h.cp}}
+function bk(T,p){var h=PH(p),t=Math.max(0,T),b=Math.floor(t/h.cb),r=t-b*h.cb,pl=Math.floor(r/h.cp);return{b:b,pl:pl,c:r-pl*h.cp}}
+function bkTxt(T,p){var k=bk(T,p),a=[];if(k.b)a.push(k.b+" boîte"+(k.b>1?"s":""));if(k.pl)a.push(k.pl+" plaquette"+(k.pl>1?"s":""));if(k.c)a.push(k.c+" comprimé"+(k.c>1?"s":""));return a.join(" + ")||"0"}
+function cons(x,p){if(x.qc!=null)return x.qc;var cp=p.cp||p.par||1;return(x.qg||0)*cp+(x.qg?(x.qd||0):(x.qd==null?1:x.qd))}
+function qmap(){if(Qc)return Qc;Qc={g:{},d:{},c:{}};E.sales.forEach(function(x){var k=x.s+"_"+x.n,p=S.items[k];if(p&&x.d>=p.bt&&!(x.pc&&p.cid&&x.pc!=p.cid)){if(isPh(p))Qc.c[k]=(Qc.c[k]||0)+cons(x,p);else{Qc.g[k]=(Qc.g[k]||0)+(x.qg||0);Qc.d[k]=(Qc.d[k]||0)+(x.qg?(x.qd||0):(x.qd==null?1:x.qd))}}});return Qc}
+function sc(p){return PH(p).bc-(qmap().c[p.s+"_"+p.n]||0)}
 function sd(p){return p.base-(qmap().d[p.s+"_"+p.n]||0)}
 function sg(p){return(p.bg||0)-(qmap().g[p.s+"_"+p.n]||0)}
 function AG(p){return p.ag!=null?p.ag:(p.ach||0)}
 function AD(p){return p.ad!=null?p.ad:(p.ach||0)/(p.par||1)}
-function empty(p){return sg(p)<=0&&sd(p)<=0}
-function val(p){return sg(p)*(p.gros||0)+sd(p)*(p.detail||0)}
+function empty(p){return isPh(p)?sc(p)<=0:(sg(p)<=0&&sd(p)<=0)}
+function val(p){if(isPh(p)){var k=bk(sc(p),p),x=PX(p);return k.b*x.b+k.pl*x.p+k.c*x.c}return sg(p)*(p.gros||0)+sd(p)*(p.detail||0)}
+function valA(p){if(isPh(p)){var k=bk(sc(p),p),a=PA(p);return k.b*a.b+k.pl*a.p+k.c*a.c}return sg(p)*AG(p)+sd(p)*AD(p)}
+function sTxt(s){if(s.lvl=="i")return"Inventaire";if(s.lvl){var w={b:"boîte",p:"plaquette",c:"comprimé"}[s.lvl];return s.qq+" "+w+(s.qq>1?"s":"")}return qtxt(s.qg||0,s.qg?(s.qd||0):(s.qd==null?1:s.qd))}
+function ltxt(l,sid){var p=l.qc!=null?S.items[sid+"_"+l.n]:null;return p&&isPh(p)?bkTxt(l.qc,p):qtxt(l.g||0,l.q)}
+function prTxt(p){if(isPh(p)){var a=PA(p),x=PX(p);return"<br>Achat : "+fmt(a.b)+" / "+fmt(a.p)+" / "+fmt(a.c)+"<br>Vente : "+fmt(x.b)+" / "+fmt(x.p)+" / "+fmt(x.c)+" <i>(boîte / plaquette / comprimé)</i>"}return"<br>Achat : "+fmt(AG(p))+" / "+fmt(AD(p))+"<br>Vente : "+fmt(p.gros)+" / "+fmt(p.detail)+" <i>(gros / détail)</i>"}
 function qtxt(g,q){var a=[];if(g)a.push(g+" gros");if(q)a.push(q+" détail");return a.join(" + ")||"—"}
 function qty(p){return sd(p)}
 function photo(inp,cb){var f=inp.files[0];if(!f)return;var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){var c=document.createElement("canvas"),s=Math.min(1,240/Math.max(im.width,im.height));c.width=im.width*s;c.height=im.height*s;c.getContext("2d").drawImage(im,0,0,c.width,c.height);cb(c.toDataURL("image/jpeg",.7))};im.src=r.result};r.readAsDataURL(f)}
@@ -91,19 +128,19 @@ e.textContent=MODE=="local"?"○ Sans synchro":on?(n?"⏳ "+n+" en attente":"●
 function pend(p){return S.out.some(function(o){return o.p==p})}
 function repaint(){var a=document.activeElement;if(U&&!(a&&a.tagName=="INPUT"&&a.type!="checkbox"))render()}
 function mk(L){return function(sn){polled=true;var ch=0;sn.docs.forEach(function(x){var v=x.data();if(!v||pend(L+"/"+x.id))return;var l=S[L][x.id];if(!l||(v.u||0)>(l.u||0)){if(L=="shops")v.cnt=Math.max(v.cnt||0,l?l.cnt||0:0);S[L][x.id]=v;ch=1}});if(ch){save();repaint()}}}
-function ap(L){return function(sn){polled=true;var ch=0,ids={};S[L].forEach(function(x){ids[x.id]=1});sn.docs.forEach(function(x){var v=x.data();if(v&&!ids[v.id]){S[L].push(v);ids[v.id]=1;ch=1}});if(ch){save();repaint()}}}
-var INC={ventes:"sales",achats:"achats",rapports:"reports",paies:"paies",depenses:"depenses",dettes:"dettes",remb:"remb"};
+function ap(L){return function(sn){polled=true;var ch=0,ids={};S[L].forEach(function(x){ids[x.id]=1});sn.docs.forEach(function(x){var v=x.data();if(v&&!ids[v.id]){S[L].push(v);ids[v.id]=1;ch=1}});if(ch){applyOv();save();repaint()}}}
+var INC={ventes:"sales",achats:"achats",rapports:"reports",paies:"paies",depenses:"depenses",dettes:"dettes",remb:"remb",modifs:"modifs"};
 function renum(l){var o=l.n,n=nextN(l.s),sh=S.shops[l.s],c=JSON.parse(JSON.stringify(l)),mv=[];sh.cnt=Math.max(sh.cnt||0,n);put("shops",sh);c.n=n;c.id=l.s+"_"+n;
 S.out=S.out.filter(function(e){return e.p!="items/"+l.id});delete S.cfd[l.cid];
 var fix=function(x,p){if(x&&x.pc==l.cid&&x.s==l.s&&x.n==o){x.n=n;mv.push([p+x.id,x])}};
-S.sales.forEach(function(x){fix(x,"ventes/")});S.achats.forEach(function(x){fix(x,"achats/")});S.out.forEach(function(e){if(e.v&&/^(ventes|achats)\//.test(e.p))fix(e.v,"")});
+E.sales.forEach(function(x){fix(x,"ventes/")});E.achats.forEach(function(x){fix(x,"achats/")});S.out.forEach(function(e){if(e.v&&/^(ventes|achats)\//.test(e.p))fix(e.v,"")});
 put("items",c);mv.forEach(function(m){if(m[0])queue(m[0],m[1])})}
 function mkItems(sn){polled=true;var ch=0,cf=0;sn.docs.forEach(function(x){var v=x.data(),l=S.items[x.id];if(!v)return;
 if(l&&l.cid&&v.cid&&l.cid!=v.cid){if(!S.cfd[l.cid]){S.items[x.id]=v;S.cfd[v.cid]=1;renum(l);ch=1;cf=1}return}
 if(pend("items/"+x.id))return;if(v.cid&&(!l||l.cid==v.cid)&&!S.cfd[v.cid]){S.cfd[v.cid]=1;cf=1}if(!l||(v.u||0)>(l.u||0)){S.items[x.id]=v;ch=1}});if(ch||cf){save();repaint()}if(cf)flush()}
 var HD={adm:function(sn){polled=true;sn.docs.forEach(function(x){var v=x.data();if(x.id=="cfg"&&v&&!pend("adm/cfg")&&(!S.admin||(v.u||0)>(S.admin.u||0))){S.admin=v;save();if(!U&&!document.getElementById("pin"))login()}})},
 merchants:mk("merchants"),shops:mk("shops"),items:mkItems,staff:mk("staff"),
-ventes:ap("sales"),achats:ap("achats"),rapports:ap("reports"),paies:ap("paies"),depenses:ap("depenses"),dettes:ap("dettes"),remb:ap("remb")};
+ventes:ap("sales"),achats:ap("achats"),rapports:ap("reports"),paies:ap("paies"),depenses:ap("depenses"),dettes:ap("dettes"),remb:ap("remb"),modifs:ap("modifs")};
 function sbH(){var h={apikey:CFG.key,"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"};if(CFG.key.indexOf("eyJ")==0)h.Authorization="Bearer "+CFG.key;return h}
 function chk(r){if(!r.ok)throw r.status}
 function sbDoc(p){var u=CFG.url+"/rest/v1/docs",c=p.split("/")[0],w=function(v,d){return fetch(u,{method:"POST",headers:sbH(),body:JSON.stringify({path:p,col:c,data:v,deleted:d})}).then(chk)};return{set:function(v){if(c=="items"&&v.cid&&!S.cfd[v.cid])return claim(p,v);return w(v,false)},delete:function(){return w({},true)}}}
@@ -121,7 +158,7 @@ Promise.all([sbAll("col=in.(adm,merchants,shops,items,staff)")].concat(cs.map(fu
 cs.forEach(function(c,i){var r=a[i+1];HD[c](sbSn(r,c));if(r.length)S.since[c]=r[r.length-1].updated_at});save();stat()}).catch(function(){})}
 function pull(){if(CFG.url&&CFG.key){MODE="sb";DB={doc:sbDoc};sbPoll();setInterval(sbPoll,10000);window.addEventListener("online",function(){sbPoll();flush()});flush();return}
 if(!window.claude)return;MODE="claude";claude.use("db").then(function(d){if(!d){MODE="local";stat();return}DB=d;
-["adm","merchants","shops","items","staff","ventes","achats","rapports","paies","depenses","dettes","remb"].forEach(function(c){d.collection(c).onSnapshot(HD[c],function(){})});flush();stat()}).catch(function(){MODE="local"})}
+["adm","merchants","shops","items","staff","ventes","achats","rapports","paies","depenses","dettes","remb","modifs"].forEach(function(c){d.collection(c).onSnapshot(HD[c],function(){})});flush();stat()}).catch(function(){MODE="local"})}
 window.addEventListener("online",flush);window.addEventListener("offline",stat);setInterval(flush,20000);
 /* ---------- installation et connexion ---------- */
 function setup(){$('<div class="brand">💊🛒</div><div class="card"><h1 class="ctr">Installation</h1><p class="mut">Premier démarrage : créez le compte de l’administrateur. Identifiant de connexion : <b>admin</b>.</p><input id="nm" placeholder="Nom de l’administrateur"><input id="pi" type="password" inputmode="numeric" placeholder="Code secret (4 caractères min.)"><button onclick="doSetup()">Créer l’administrateur</button></div><details class="card"><summary style="color:var(--tx)">⚙ Synchronisation</summary>'+syncForm()+'</details>')}
@@ -133,7 +170,7 @@ if(id=="admin"&&S.admin&&S.admin.pin==p){U={role:"A",id:"admin",nom:S.admin.nom}
 else if(m&&!m.x&&m.pin==p){if(!m.actif)return alert(no);U={role:"M",id:id,mid:id,nom:m.nom,photo:m.photo};tab="tableau"}
 else if(w&&!w.x&&w.pin==p){var mm=S.merchants[w.mid];if(!mm||mm.x||!mm.actif)return alert(no);U={role:"W",id:id,mid:w.mid,nom:w.nom};tab="vendre"}
 else return alert("Identifiant ou code incorrect.");cur=null;q="";render()}
-function head(){var r={A:"administrateur",M:"commerçant",W:"vendeur"}[U.role];return'<div class="top hero">'+(U.photo?'<img class="av" src="'+U.photo+'">':'<div class="av"></div>')+'<div class="g"><h1>'+esc(U.nom)+'</h1><div class="mut">'+r+' · <b id="st"></b></div></div><button class="s sm" onclick="login()">Quitter</button></div>'}
+function head(){var r={A:"administrateur",M:"commerçant",W:"vendeur"}[U.role];return'<div class="top hero">'+(U.photo?'<img class="av" src="'+U.photo+'">':'<div class="av"></div>')+'<div class="g"><h1>'+esc(U.nom)+'</h1><div class="mut">'+r+(U.adm?" (vue administrateur)":"")+' · <b id="st"></b></div></div>'+(U.adm?'<button class="s sm" onclick="backAdm()">← Admin</button>':'<button class="s sm" onclick="login()">Quitter</button>')+'</div>'}
 function tabs(t){return'<div class="tabs">'+t.map(function(a){return'<button class="'+(tab==a[0]?"on":"")+'" onclick="tab=\''+a[0]+'\';q=\'\';render()">'+a[1]+'</button>'}).join("")+'</div>'}
 function newId(){return"e"+Date.now().toString(36)+Math.random().toString(36).slice(2,5)}
 function idOk(id){if(!/^[a-z0-9_-]{3,20}$/.test(id)){alert("Identifiant : 3 à 20 lettres minuscules, chiffres, - ou _.");return false}
@@ -143,7 +180,7 @@ function shopsOf(mid){return Object.keys(S.shops).map(function(k){return S.shops
 /* ---------- administrateur ---------- */
 function qAll(){var have={};S.out.forEach(function(o){have[o.p]=1});var add=function(p,v){if(!have[p]){S.out.push({p:p,v:v});have[p]=1}};
 if(S.admin)add("adm/cfg",S.admin);["merchants","shops","items","staff"].forEach(function(L){Object.keys(S[L]).forEach(function(k){add(L+"/"+k,S[L][k])})});
-[["sales","ventes"],["achats","achats"],["reports","rapports"],["paies","paies"],["depenses","depenses"],["dettes","dettes"],["remb","remb"]].forEach(function(a){S[a[0]].forEach(function(x){add(a[1]+"/"+x.id,x)})});S.pushed=1;save();flush()}
+[["sales","ventes"],["achats","achats"],["reports","rapports"],["paies","paies"],["depenses","depenses"],["dettes","dettes"],["remb","remb"],["modifs","modifs"]].forEach(function(a){S[a[0]].forEach(function(x){add(a[1]+"/"+x.id,x)})});S.pushed=1;save();flush()}
 function qAllBtn(){if(!confirm("Envoyer toutes les données de ce téléphone vers la synchronisation en ligne ?"))return;qAll();alert("Envoi en cours. Gardez internet allumé quelques instants.")}
 function syncForm(){if(MODE=="sb")return'<p>État : <b>✅ Activée</b></p><div class="mut" style="margin-bottom:8px">'+esc(CFG.url)+'</div>'+(S.admin?'<button class="s" onclick="qAllBtn()">Envoyer toutes les données de ce téléphone</button> ':'')+(localStorage.getItem("sbcfg")?'<button class="s" onclick="resetSync()">Changer</button>':'');
 return'<p>État : <b>⚪ Non configurée</b></p><label class="f">Adresse du projet (Project URL)</label><input id="su" placeholder="https://xxxx.supabase.co" autocapitalize="none"><label class="f">Clé publishable</label><input id="sk" placeholder="sb_publishable_…" autocapitalize="none"><button onclick="saveSync()">Tester et activer</button>'}
@@ -163,14 +200,14 @@ function saveUpd(){S.admin.upd=g("ur").trim();S.admin.u=Date.now();save();queue(
 function rAdmin(){setAc("ad");if(["merchants","shops","apercu","maj"].indexOf(tab)<0)tab="merchants";
 $(head()+tabs([["merchants","Commerçants"],["shops","Établissements"],["apercu","Aperçu"],["maj","Mise à jour"]])+({merchants:aMer,shops:aSh,apercu:aAp,maj:aMaj})[tab]());setTimeout(stat,0)}
 function aMer(){var h='<div class="card"><h2>Nouveau commerçant</h2><input id="mi" placeholder="Identifiant de connexion (ex. kuzata)" autocapitalize="none"><input id="mn" placeholder="Nom complet"><input id="mt" placeholder="Téléphone"><input id="mp" type="password" inputmode="numeric" placeholder="Code secret (4 caractères min.)"><button onclick="addM()">Créer et autoriser</button></div><div class="card">';
-mlist().forEach(function(m){h+='<div class="row"><div class="g"><b>'+esc(m.nom)+'</b> <span class="badge '+(m.actif?"ok":"no")+'">'+(m.actif?"Autorisé":"Suspendu")+'</span><div class="mut">@'+esc(m.id)+' · '+shopsOf(m.id).length+' établissement(s)</div></div><button class="s sm" onclick="togM(\''+m.id+'\')">'+(m.actif?"Suspendre":"Autoriser")+'</button><button class="s sm" onclick="codeM(\''+m.id+'\')">Code</button></div>'});
-if(!mlist().length)h+='<p class="mut">Aucun commerçant.</p>';return h+'</div>'}
+mlist().forEach(function(m){h+='<div class="row"><div class="g"><b>'+esc(m.nom)+'</b> <span class="badge '+(m.actif?"ok":"no")+'">'+(m.actif?"Autorisé":"Suspendu")+'</span><div class="mut">@'+esc(m.id)+' · '+shopsOf(m.id).length+' établissement(s)</div></div><button class="sm" onclick="openM(\''+m.id+'\')">Ouvrir</button><button class="s sm" onclick="togM(\''+m.id+'\')">'+(m.actif?"Suspendre":"Autoriser")+'</button><button class="s sm" onclick="editM(\''+m.id+'\')">Modifier</button><button class="s sm" onclick="codeM(\''+m.id+'\')">Code</button></div>'});
+if(!mlist().length)h+='<p class="mut">Aucun commerçant.</p>';h+='</div>';if(mlist().length){h+='<details class="card"><summary>⚠ Zone dangereuse</summary><p class="mut">Suppression d’un commerçant : l’identifiant est demandé pour confirmer.</p>'+mlist().map(function(m){return'<div class="row"><div class="g">'+esc(m.nom)+' <span class="mut">@'+esc(m.id)+'</span></div><button class="r sm" onclick="delM(\''+m.id+'\')">Supprimer…</button></div>'}).join("")+'</details>'}return h}
 function addM(){var id=g("mi").trim().toLowerCase(),n=g("mn").trim(),p=g("mp").trim();if(!n||p.length<4)return alert("Nom et code (4 caractères min.) requis.");if(!idOk(id))return;
 put("merchants",{id:id,nom:n,tel:g("mt"),pin:H(p),actif:true,c:Date.now()});render()}
 function togM(id){var m=S.merchants[id];m.actif=!m.actif;put("merchants",m);render()}
 function codeM(id){var p=prompt("Nouveau code secret (4 caractères min.)");if(p===null)return;if(p.trim().length<4)return alert("Code trop court.");var m=S.merchants[id];m.pin=H(p.trim());put("merchants",m);alert("Code modifié.")}
 function aSh(){var M=mlist().filter(function(m){return m.actif}),h='<div class="card"><h2>Nouvel établissement</h2><select id="sm">'+M.map(function(m){return'<option value="'+m.id+'">'+esc(m.nom)+'</option>'}).join("")+'</select><select id="st2"><option value="ph">💊 Pharmacie</option><option value="bq">🛒 Boutique</option></select><input id="sn" placeholder="Nom (ex. Pharmacie de Garde)"><button onclick="addS(g(\'sm\'))">Créer l’établissement</button></div><div class="card">';
-shopsOf().forEach(function(s){var m=S.merchants[s.mid];h+='<div class="row"><div class="g"><b>'+ic(s)+' '+esc(s.nom)+'</b><div class="mut">'+esc(m?m.nom:"?")+'</div></div></div>'});
+shopsOf().forEach(function(s){var m=S.merchants[s.mid];h+='<div class="row"><div class="g"><b>'+ic(s)+' '+esc(s.nom)+'</b><div class="mut">'+esc(m?m.nom:"?")+'</div></div><button class="s sm" onclick="renS(\''+s.id+'\')">Renommer</button></div>'});
 if(!shopsOf().length)h+='<p class="mut">Aucun établissement.</p>';h+='</div>';
 var D=Object.keys(S.shops).map(function(k){return S.shops[k]}).filter(function(s){return s.x});
 if(shopsOf().length)h+=danger(shopsOf());
@@ -180,7 +217,7 @@ function addS(mid){var n=g(tab=="shops"?"sn":"en").trim();if(!n||!mid)return ale
 function delS(id){var s=S.shops[id];if(!s)return;var t=prompt("⚠ Suppression de « "+s.nom+" ».\nPour confirmer, tapez le nom exact de l’établissement :");if(t===null)return;if(t.trim()!=s.nom.trim())return alert("Nom incorrect. Suppression annulée.");if(!confirm("Dernière confirmation : supprimer « "+s.nom+" » ?"))return;s.x=1;put("shops",s);render()}
 function resS(id){var s=S.shops[id];delete s.x;put("shops",s);render()}
 function danger(L){var h='<details class="card"><summary>⚠ Zone dangereuse</summary><p class="mut">Cette zone sert à supprimer un établissement. Une confirmation par le nom est demandée.</p>';L.forEach(function(s){h+='<div class="row"><div class="g">'+ic(s)+' '+esc(s.nom)+'</div><button class="r sm" onclick="delS(\''+s.id+'\')">Supprimer…</button></div>'});return h+'</details>'}
-function aAp(){var T={},h="";S.sales.forEach(function(x){var t=T[x.s]||(T[x.s]={n:0,m:0});t.n++;t.m+=x.prix});
+function aAp(){var T={},h="";E.sales.forEach(function(x){var t=T[x.s]||(T[x.s]={n:0,m:0});t.n++;t.m+=x.prix});
 mlist().forEach(function(m){h+='<div class="card"><h2>'+esc(m.nom)+'</h2>';var L=shopsOf(m.id),tot=0;L.forEach(function(s){var t=T[s.id]||{n:0,m:0};tot+=t.m;h+='<div class="row"><div class="g">'+ic(s)+' '+esc(s.nom)+'<div class="mut">'+t.n+' vente(s)</div></div><b>'+fmt(t.m)+'</b></div>'});if(!L.length)h+='<p class="mut">Aucun établissement.</p>';h+='<p class="tot">Total : '+fmt(tot)+'</p></div>'});
 return h||'<div class="card"><p class="mut">Aucune donnée.</p></div>'}
 /* ---------- commerçant et vendeur ---------- */
@@ -192,30 +229,61 @@ var sh=cur?S.shops[cur]:null;setAc(sh&&sh.type);
 var h=head()+(L.length?'<div class="chips">'+L.map(function(s){return'<button class="'+(s.id==cur?"on":"")+'" onclick="cur=\''+s.id+'\';q=\'\';inv={};invDone=false;render()">'+ic(s)+' '+esc(s.nom)+'</button>'}).join("")+'</div>':'')+tabs(t);
 if(!sh&&need[tab])h+='<div class="card"><p class="mut">Aucun établissement ne vous est attribué. Voyez votre commerçant.</p></div>';
 else h+=({tableau:vTableau,vendre:vVendre,produits:vProduits,inventaire:vInv,ventes:vVentes,bilan:vBilan,rapports:vRapports,rapport:vRap,salaires:vSal,depenses:vDep,dettes:vDettes,ouvriers:vOuv,etab:vEtab,profil:vProfil})[tab]();$(h);setTimeout(stat,0);setTimeout(sigInit,0)}
-function shopItems(){return Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return p.s==cur})}
+function shopItems(){return Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return p.s==cur&&!p.x})}
 function list(){var s=q.toLowerCase();return shopItems().filter(function(p){return!s||p.nom.toLowerCase().indexOf(s)>-1||code(p).toLowerCase().indexOf(s)>-1||String(p.n)==s}).sort(function(a,b){return a.n-b.n})}
-function stk(p){return sg(p)+" gros · "+sd(p)+" détail"}
+function stk(p){return isPh(p)?bkTxt(sc(p),p):sg(p)+" gros · "+sd(p)+" détail"}
 function mkSale(p,q,g,prix,by){return{id:"s"+Date.now()+Math.random().toString(36).slice(2,6),s:p.s,n:p.n,nom:p.nom,prix:prix,cost:Math.round((g*AG(p)+q*AD(p))*100)/100,qd:q,qg:g,pc:p.cid,by:by,wid:U.id,d:Date.now()}}
+function mkSaleP(p,lvl,q,prix,by){var h=PH(p),a=PA(p),u=lvl=="b"?h.cb:lvl=="p"?h.cp:1,c=(lvl=="b"?a.b:lvl=="p"?a.p:a.c)*q;return{id:"s"+Date.now()+Math.random().toString(36).slice(2,6),s:p.s,n:p.n,nom:p.nom,prix:prix,cost:Math.round(c*100)/100,lvl:lvl,qq:q,qc:q*u,pc:p.cid,by:by,wid:U.id,d:Date.now()}}
+function mkSaleInv(p,T,v,va){return{id:"s"+Date.now()+Math.random().toString(36).slice(2,6),s:p.s,n:p.n,nom:p.nom,prix:v,cost:Math.round(va*100)/100,lvl:"i",qq:1,qc:T,pc:p.cid,by:"Inventaire",wid:U.id,d:Date.now()}}
+function openSp(n){sp={n:n,lvl:null,q:1};render();if(window.scrollTo)window.scrollTo(0,0)}
+function selLvl(l){sp.lvl=l;render()}
+function updSp(){var p=S.items[cur+"_"+sp.n],e=document.getElementById("spt");if(p&&e&&sp.lvl)e.textContent="Total : "+fmt(PX(p)[sp.lvl]*(+sp.q||0))}
+function spanel(p){var h=PH(p),x=PX(p),T=sc(p),L=[["b","Boîte",x.b,h.cb],["p","Plaquette",x.p,h.cp],["c","Comprimé",x.c,1]];
+return'<div class="card"><h2>Vendre : '+esc(p.nom)+'</h2><div class="mut">'+code(p)+' · Stock : '+bkTxt(T,p)+'</div><label class="f">Vendre par…</label><div class="tabs">'+L.map(function(a){return'<button class="'+(sp.lvl==a[0]?"on":"")+'" '+(T<a[3]||!(a[2]>0)?"disabled":"")+' onclick="selLvl(\''+a[0]+'\')">'+a[1]+' · '+fmt(a[2])+'</button>'}).join("")+'</div>'+(sp.lvl?'<label class="f">Quantité à vendre ('+{b:"boîtes",p:"plaquettes",c:"comprimés"}[sp.lvl]+')</label><input id="sq" type="number" min="1" value="'+esc(sp.q)+'" oninput="sp.q=this.value;updSp()"><p class="tot" id="spt">Total : '+fmt(x[sp.lvl]*(+sp.q||0))+'</p><button onclick="okSp()">Valider la vente</button> ':'<p class="mut">Choisissez d’abord boîte, plaquette ou comprimé.</p>')+'<button class="s" onclick="sp=null;render()">Annuler</button></div>'}
+function okSp(){var p=S.items[cur+"_"+sp.n];if(!p||!sp.lvl)return;var q=Math.floor(+sp.q)||0;if(q<1)return alert("Indiquez une quantité.");var h=PH(p),u=sp.lvl=="b"?h.cb:sp.lvl=="p"?h.cp:1;
+if(sc(p)<q*u)return alert("Stock insuffisant : il reste "+bkTxt(sc(p),p)+".");var pr=PX(p)[sp.lvl]*q;if(!(pr>0))return alert("Le prix de vente n’est pas défini pour ce niveau.");
+var x=mkSaleP(p,sp.lvl,q,pr,U.role=="M"?"Commerçant":U.nom);S.sales.push(x);queue("ventes/"+x.id,x);sp=null;render()}
+function vVendreP(){var h=sp&&S.items[cur+"_"+sp.n]?spanel(S.items[cur+"_"+sp.n]):"";h+='<div class="card">'+sb()+'<div class="mut">Touchez « Vendre » en face du produit, puis choisissez boîte, plaquette ou comprimé et la quantité.</div>';
+list().forEach(function(p){var T=sc(p),x=PX(p);h+='<div class="row"><div class="g '+(T<=0?"sold":"")+'"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> '+bkTxt(T,p)+'<br>Boîte '+fmt(x.b)+' · Plaq. '+fmt(x.p)+' · Compr. '+fmt(x.c)+'</div></div><button class="sm" '+(T<=0?"disabled":"")+' onclick="openSp('+p.n+')">Vendre</button></div>'});
+if(!list().length)h+='<p class="mut">Aucun produit.</p>';return h+'</div>'}
 function sb(){return'<input placeholder="Chercher par nom ou numéro…" value="'+esc(q)+'" oninput="q=this.value;keep()">'}
 function keep(){var el=document.activeElement,pos=el.selectionStart;render();var i=document.querySelector("input[placeholder^=Chercher]");if(i){i.focus();i.setSelectionRange(pos,pos)}}
-function vVendre(){var L=list(),h='<div class="card">'+sb()+'<div class="mut">Cochez un produit pour vendre 1 pièce au détail. Le bouton « Gros » vend 1 unité en gros.</div>';
+function vVendre(){if(isPhShop())return vVendreP();var L=list(),h='<div class="card">'+sb()+'<div class="mut">Cochez un produit pour vendre 1 pièce au détail. Le bouton « Gros » vend 1 unité en gros.</div>';
 L.forEach(function(p){var D=sd(p),G=sg(p);h+='<div class="row"><input type="checkbox" '+(D<=0?"disabled":"")+' onchange="sell('+p.n+')"><div class="g '+(D<=0&&G<=0?"sold":"")+'"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> '+stk(p)+'</div></div><div style="text-align:right"><b>'+fmt(p.detail)+'</b>'+(G>0&&p.gros?'<br><button class="s sm" onclick="sell('+p.n+',1)">Gros '+fmt(p.gros)+'</button>':'')+'</div></div>'});
 if(!L.length)h+='<p class="mut">Aucun produit.</p>';return h+'</div>'}
 function sell(n,gr){var p=S.items[cur+"_"+n];if(!p)return;var by=U.role=="M"?"Commerçant":U.nom,x;if(gr){if(sg(p)<1)return;x=mkSale(p,0,1,p.gros||0,by)}else{if(sd(p)<1)return;x=mkSale(p,1,0,p.detail,by)}S.sales.push(x);queue("ventes/"+x.id,x);render()}
 var pf=null;
 function nextN(z){z=z||cur;var sh=S.shops[z],n=(sh.cnt||0)+1;while(S.items[z+"_"+n])n++;return n}
 function startPf(m,n){pf={mode:m,n:n};render();if(window.scrollTo)window.scrollTo(0,0)}
-function pform(){var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nw=m=="new",ad=m=="add",pre=S.shops[cur]&&S.shops[cur].type=="bq"?"BQ-":"PH-",
+function pform(){if(isPhShop())return pformP();var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nw=m=="new",ad=m=="add",pre=S.shops[cur]&&S.shops[cur].type=="bq"?"BQ-":"PH-",
 f=function(id,l,v,t){if(typeof v=="number")v=Math.round(v*100)/100;return'<label class="f">'+l+'</label><input id="'+id+'" '+(t||'type="number"')+' value="'+esc(v==null?"":v)+'">'};
 return'<div class="card"><h2>'+(nw?"Nouveau produit":ad?"Ajouter du stock":"Modifier le produit")+'</h2><label class="f">N° produit</label><input value="'+(nw?pre+pad(nextN())+" (automatique)":code(p)+" (ne change jamais)")+'" disabled>'+f("f_nom","Nom du produit",p?p.nom:"",'type="text"')+
 f("f_qg",ad?"Quantité en gros à ajouter":"Quantité en gros",nw||ad?"":sg(p))+f("f_qd",ad?"Quantité en détail à ajouter":"Quantité en détail",nw||ad?"":sd(p))+
 f("f_ag","Prix d’achat en gros",p?AG(p):"")+f("f_ad","Prix d’achat en détail",p?AD(p):"")+f("f_pg","Prix de vente en gros",p?p.gros:"")+f("f_pd","Prix de vente en détail",p?p.detail:"")+
 '<button onclick="saveP()">Valider</button>'+(pf?' <button class="s" onclick="pf=null;render()">Annuler</button>':'')+(ad?'<p class="mut">Si vous changez un prix ici, le prix du produit change aussi.</p>':'')+'</div>'}
 function vProduits(){var L=list(),h=pform()+'<div class="card"><h2>Mes produits</h2>'+sb();
-L.forEach(function(p){h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> Stock : '+stk(p)+'<br>Achat : '+fmt(AG(p))+' / '+fmt(AD(p))+'<br>Vente : '+fmt(p.gros)+' / '+fmt(p.detail)+' <i>(gros / détail)</i></div></div><button class="sm" onclick="startPf(\'add\','+p.n+')">Ajouter</button><button class="s sm" onclick="startPf(\'edit\','+p.n+')">Modifier</button></div>'});
+L.forEach(function(p){h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> Stock : '+stk(p)+''+prTxt(p)+'</div></div><button class="sm" onclick="startPf(\'add\','+p.n+')">Ajouter</button><button class="s sm" onclick="startPf(\'edit\','+p.n+')">Modifier</button><button class="r sm" onclick="delP('+p.n+')">🗑</button></div>'});
 if(!L.length)h+='<p class="mut">Aucun produit.</p>';return h+'</div>'}
 function pv(id,old){var v=g(id).trim();return v===""?old:(+v||0)}
-function saveP(){var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nom=g("f_nom").trim(),qg=+g("f_qg")||0,qd=+g("f_qd")||0,t=Date.now();
+function pformP(){var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nw=m=="new",ad=m=="add",h0=p?PH(p):null,px=p?PX(p):{},pa=p?PA(p):{},k=p&&!nw&&!ad?bk(sc(p),p):{},
+f=function(id,l,v,t){if(typeof v=="number")v=Math.round(v*100)/100;return'<label class="f">'+l+'</label><input id="'+id+'" '+(t||'type="number" min="0"')+' value="'+esc(v==null?"":v)+'">'};
+return'<div class="card"><h2>'+(nw?"Nouveau produit (pharmacie)":ad?"Ajouter du stock":"Modifier le produit")+'</h2><label class="f">N° produit</label><input value="'+(nw?"PH-"+pad(nextN())+" (automatique)":code(p)+" (ne change jamais)")+'" disabled>'+f("g_nom","Nom du produit",p?p.nom:"",'type="text"')+
+'<div class="two"><div>'+f("g_pb","Plaquettes par boîte",h0?h0.pb:"")+'</div><div>'+f("g_cp","Comprimés par plaquette",h0?h0.cp:"")+'</div></div>'+
+'<h3>'+(ad?"Quantité à ajouter":"Quantité en stock")+'</h3><div class="two"><div>'+f("g_sb","Boîtes",nw||ad?"":k.b)+'</div><div>'+f("g_sp","Plaquettes",nw||ad?"":k.pl)+'</div></div>'+f("g_sc","Comprimés",nw||ad?"":k.c)+
+'<h3>Prix d’achat</h3><div class="two"><div>'+f("g_ab","Par boîte",p?pa.b:"")+'</div><div>'+f("g_ap","Par plaquette",p?pa.p:"")+'</div></div>'+f("g_ac","Par comprimé",p?pa.c:"")+
+'<h3>Prix de vente</h3><div class="two"><div>'+f("g_xb","Par boîte",p?px.b:"")+'</div><div>'+f("g_xp","Par plaquette",p?px.p:"")+'</div></div>'+f("g_xc","Par comprimé",p?px.c:"")+
+'<p class="mut">Le stock total est calculé automatiquement : boîtes + plaquettes + comprimés. Un prix laissé vide est déduit du niveau au-dessus.</p><button onclick="saveP()">Valider</button>'+(pf?' <button class="s" onclick="pf=null;render()">Annuler</button>':'')+'</div>'}
+function savePP(){var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nom=g("g_nom").trim(),t=Date.now();if(!nom)return alert("Le nom du produit est requis.");
+if(m=="new"){var ex=shopItems().filter(function(z){return z.nom.toLowerCase()==nom.toLowerCase()})[0];if(ex){p=ex;m="add"}}
+var h0=p?PH(p):{pb:1,cp:1},cur0=(p&&m=="add")?sc(p):0,pb=Math.max(1,Math.floor(+g("g_pb"))||h0.pb),cp=Math.max(1,Math.floor(+g("g_cp"))||h0.cp),
+tot=(Math.floor(+g("g_sb"))||0)*pb*cp+(Math.floor(+g("g_sp"))||0)*cp+(Math.floor(+g("g_sc"))||0),pa=p?PA(p):{b:0,p:0,c:0},px=p?PX(p):{b:0,p:0,c:0};
+var ab=pv("g_ab",pa.b),ap=pv("g_ap",ab/pb),ac=pv("g_ac",ap/cp),xb=pv("g_xb",px.b),xp=pv("g_xp",xb/pb),xc=pv("g_xc",xp/cp);
+if(!(xb>0||xp>0||xc>0))return alert("Indiquez au moins un prix de vente.");
+if(!p){var n=nextN(),sh=S.shops[cur];sh.cnt=n;put("shops",sh);p={id:cur+"_"+n,s:cur,n:n,cid:"c"+t.toString(36)+Math.random().toString(36).slice(2,6),nom:nom}}else if(m!="add")p.nom=nom;
+p.pb=pb;p.cp=cp;p.bc=(m=="add"?cur0:0)+tot;p.bt=t+1;p.ab=ab;p.ap=ap;p.ac=ac;p.pxb=xb;p.pxp=xp;p.pxc=xc;p.ag=ab;p.ad=ac;p.ach=ab;p.gros=xb;p.detail=xc;p.bg=0;p.base=0;put("items",p);
+if(m!="edit"&&tot>0){var k=bk(tot,p),a={id:"a"+t+Math.random().toString(36).slice(2,5),s:cur,n:p.n,nom:p.nom,pc:p.cid,qc:tot,cout:Math.round((k.b*ab+k.pl*ap+k.c*ac)*100)/100,by:U.nom,d:t};S.achats.push(a);queue("achats/"+a.id,a)}
+pf=null;render()}
+function saveP(){if(isPhShop())return savePP();var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nom=g("f_nom").trim(),qg=+g("f_qg")||0,qd=+g("f_qd")||0,t=Date.now();
 if(!nom)return alert("Le nom du produit est requis.");
 if(m=="new"){var ex=shopItems().filter(function(z){return z.nom.toLowerCase()==nom.toLowerCase()})[0];if(ex){p=ex;m="add"}}
 var ag=pv("f_ag",p?AG(p):0),ad=pv("f_ad",p?AD(p):0),pg=pv("f_pg",p?p.gros||0:0),pd=pv("f_pd",p?p.detail:0);
@@ -228,66 +296,95 @@ if(m!="edit"&&(qg>0||qd>0)){var a={id:"a"+t+Math.random().toString(36).slice(2,5
 pf=null;render()}
 
 
-function vInv(){var L=list().filter(function(p){return!empty(p)}),h='<div class="card"><h2>Inventaire</h2><p class="mut">Cochez les produits <b>présents</b>. Les produits non cochés sont considérés entièrement vendus.</p>';
+var ivm="v",ivs={},ivd=false;
+function ivq(n,k){var m=ivs[n];return m?Math.max(0,Math.floor(+m[k])||0):0}
+function ivSet(n,k,v){var m=ivs[n]||(ivs[n]={});m[k]=v}
+function ivSel(p){var m=ivs[p.n];return!!m&&!!(m.c||ivq(p.n,"g")||ivq(p.n,"d")||ivq(p.n,"b")||ivq(p.n,"p")||ivq(p.n,"x"))}
+function cTxt(b,pl,c){var a=[];if(b)a.push(b+" boîte"+(b>1?"s":""));if(pl)a.push(pl+" plaquette"+(pl>1?"s":""));if(c)a.push(c+" comprimé"+(c>1?"s":""));return a.join(" + ")||"0"}
+function ivLine(p){if(isPh(p)){var h=PH(p),x=PX(p),b=ivq(p.n,"b"),pl=ivq(p.n,"p"),c=ivq(p.n,"x"),u=b*h.cb+pl*h.cp+c;
+return{p:p,amt:b*x.b+pl*x.p+c*x.c,txt:cTxt(b,pl,c),err:u<1?"Indiquez les quantités":u>sc(p)?"Dépasse le stock ("+bkTxt(sc(p),p)+")":"",rest:bkTxt(Math.max(0,sc(p)-u),p),ph:1,b:b,pl:pl,c:c}}
+var g=ivq(p.n,"g"),d=ivq(p.n,"d");return{p:p,amt:g*(p.gros||0)+d*(p.detail||0),txt:qtxt(g,d),err:g+d<1?"Indiquez les quantités":(g>sg(p)||d>sd(p))?"Dépasse le stock ("+stk(p)+")":"",rest:Math.max(0,sg(p)-g)+" gros · "+Math.max(0,sd(p)-d)+" détail",g:g,d:d}}
+function vInv(){var h='<div class="tabs"><button class="'+(ivm=="v"?"on":"")+'" onclick="ivm=\'v\';render()">Produits vendus</button><button class="'+(ivm=="p"?"on":"")+'" onclick="ivm=\'p\';render()">Produits présents</button></div>';return h+(ivm=="v"?vInvV():vInvP())}
+function vInvV(){var L=list().filter(function(p){return!empty(p)});if(ivd)return ivResult();
+var h='<div class="card"><h2>Inventaire · produits vendus</h2><p class="mut">Cochez les produits vendus et donnez les quantités (gros et détail). Le programme calcule les montants.</p>'+sb();
+L.forEach(function(p){var m=ivs[p.n]||{},ph=isPh(p),f=function(k,l){return'<input type="number" min="0" placeholder="'+l+'" value="'+esc(m[k]||"")+'" oninput="ivSet('+p.n+',\''+k+'\',this.value)" style="margin:0">'};
+h+='<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div class="row" style="border:0;padding:0 0 6px;flex-wrap:nowrap"><input type="checkbox" '+(ivSel(p)?"checked":"")+' onchange="ivSet('+p.n+',\'c\',this.checked)"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> Stock : '+stk(p)+'</div></div></div><div style="display:grid;grid-template-columns:repeat('+(ph?3:2)+',1fr);gap:8px">'+(ph?f("b","Boîtes")+f("p","Plaquettes")+f("x","Comprimés"):f("g","Gros")+f("d","Détail"))+'</div></div>'});
+if(!L.length)h+='<p class="mut">Aucun produit en stock.</p>';
+return h+(L.length?'<button onclick="ivd=true;render()">Calculer les résultats</button>':'')+'</div>'}
+function ivResult(){var Ls=list().filter(function(p){return!empty(p)&&ivSel(p)}).map(ivLine),tot=0,bad=0,h='<div class="card"><h2>Résultats de l’inventaire</h2>';
+Ls.forEach(function(l){tot+=l.amt;if(l.err)bad++;h+='<div class="row"><div class="g"><b>'+esc(l.p.nom)+'</b><div class="mut">'+l.txt+' vendu(s)'+(l.err?' · <span class="neg">'+l.err+'</span>':' · Reste : '+l.rest)+'</div></div><b>'+fmt(l.amt)+'</b></div>'});
+if(!Ls.length)h+='<p class="mut">Aucun produit vendu sélectionné.</p>';
+return h+'<p class="tot">Total vendu : '+fmt(tot)+'</p>'+(bad?'<p class="neg">Corrigez les lignes en rouge avant d’enregistrer.</p>':'')+'<button class="s" onclick="ivd=false;render()">Modifier</button> '+(Ls.length&&!bad?'<button onclick="saveIv()">Enregistrer les ventes</button>':'')+'</div>'}
+function saveIv(){var Ls=list().filter(function(p){return!empty(p)&&ivSel(p)}).map(ivLine);if(!Ls.length||Ls.some(function(l){return l.err}))return alert("Corrigez d’abord les quantités.");if(!confirm("Enregistrer ces ventes et retirer les produits du stock ?"))return;
+var n=0,tot=0,add=function(x){S.sales.push(x);queue("ventes/"+x.id,x);n++;tot+=x.prix};
+Ls.forEach(function(l){var p=l.p;if(l.ph){var x=PX(p);if(l.b)add(mkSaleP(p,"b",l.b,l.b*x.b,"Inventaire"));if(l.pl)add(mkSaleP(p,"p",l.pl,l.pl*x.p,"Inventaire"));if(l.c)add(mkSaleP(p,"c",l.c,l.c*x.c,"Inventaire"))}
+else{if(l.g)add(mkSale(p,0,l.g,l.g*(p.gros||0),"Inventaire"));if(l.d)add(mkSale(p,l.d,0,l.d*(p.detail||0),"Inventaire"))}});
+ivs={};ivd=false;alert("Inventaire enregistré : "+n+" vente(s), total "+fmt(tot)+".");render()}
+function openM(id){var m=S.merchants[id];if(!m)return;U={role:"M",id:id,mid:id,nom:m.nom,photo:m.photo,adm:1};cur=null;tab="tableau";q="";render()}
+function backAdm(){U={role:"A",id:"admin",nom:S.admin.nom};cur=null;tab="merchants";render()}
+
+function vInvP(){var L=list().filter(function(p){return!empty(p)}),h='<div class="card"><h2>Inventaire</h2><p class="mut">Cochez les produits <b>présents</b>. Les produits non cochés sont considérés entièrement vendus.</p>';
 if(!invDone){L.forEach(function(p){h+='<div class="row"><input type="checkbox" '+(inv[p.n]?"checked":"")+' onchange="inv['+p.n+']=this.checked"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> '+stk(p)+'</div></div></div>'});
 return h+(L.length?'<button onclick="invDone=true;render()">Calculer les ventes</button>':'<p class="mut">Aucun produit en stock.</p>')+'</div>'}
 var M=L.filter(function(p){return!inv[p.n]}),tot=0;M.forEach(function(p){tot+=val(p)});
 h+='<h2>Produits vendus</h2>';M.forEach(function(p){h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+stk(p)+'</div></div><b>'+fmt(val(p))+'</b></div>'});
 if(!M.length)h+='<p class="mut">Rien de manquant.</p>';
 return h+'<p class="tot">Total : '+fmt(tot)+'</p><button class="s" onclick="invDone=false;render()">Refaire</button> <button onclick="applyInv()">Retirer du stock</button></div>'}
-function applyInv(){if(!confirm("Mettre le stock des produits non présents à 0 ?"))return;list().forEach(function(p){if(!empty(p)&&!inv[p.n]){var x=mkSale(p,Math.max(0,sd(p)),Math.max(0,sg(p)),val(p),"Inventaire");S.sales.push(x);queue("ventes/"+x.id,x);p.bg=0;p.base=0;p.bt=x.d+1;put("items",p)}});inv={};invDone=false;render()}
-function vVentes(){var M=U.role=="M",L=S.sales.filter(function(s){return s.s==cur&&(M||s.wid==U.id)}).sort(function(a,b){return b.d-a.d}),tot=0,ben=0;L.forEach(function(s){tot+=s.prix;ben+=s.prix-(s.cost||0)});
+function applyInv(){if(!confirm("Mettre le stock des produits non présents à 0 ?"))return;list().forEach(function(p){if(empty(p)||inv[p.n])return;var x;
+if(isPh(p)){x=mkSaleInv(p,sc(p),val(p),valA(p));p.bc=0}else{x=mkSale(p,Math.max(0,sd(p)),Math.max(0,sg(p)),val(p),"Inventaire");p.bg=0;p.base=0}
+S.sales.push(x);queue("ventes/"+x.id,x);p.bt=x.d+1;put("items",p)});inv={};invDone=false;render()}
+function vVentes(){var M=U.role=="M",L=E.sales.filter(function(s){return s.s==cur&&(M||s.wid==U.id)}).sort(function(a,b){return b.d-a.d}),tot=0,ben=0;L.forEach(function(s){tot+=s.prix;ben+=s.prix-(s.cost||0)});
 var h='<div class="card"><p class="tot">Total ventes : '+fmt(tot)+'</p>'+(M?'<div class="mut">Marge brute estimée : '+fmt(ben)+'</div>':'')+'</div><div class="card">';
-L.slice(0,200).forEach(function(s){var d=new Date(s.d),it=S.items[s.s+"_"+s.n];h+='<div class="row"><div class="g"><b>'+esc(s.nom)+'</b><div class="mut">'+(it?code(it):"")+' · '+qtxt(s.qg||0,s.qg?(s.qd||0):(s.qd==null?1:s.qd))+' · '+esc(s.by)+' · '+d.toLocaleDateString("fr-FR")+' '+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</div></div><b>'+fmt(s.prix)+'</b></div>'});
+L.slice(0,200).forEach(function(s){var d=new Date(s.d),it=S.items[s.s+"_"+s.n];h+='<div class="row"><div class="g"><b>'+esc(s.nom)+'</b><div class="mut">'+(it?code(it):"")+' · '+sTxt(s)+' · '+esc(s.by)+' · '+d.toLocaleDateString("fr-FR")+' '+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</div></div><b>'+fmt(s.prix)+'</b>'+(M?acts("sales",s.id):'')+'</div>'});
 if(!L.length)h+='<p class="mut">Aucune vente.</p>';return h+'</div>'}
 var bs="all",rp={step:"e",m:{},decl:""};
 function t0(){var n=new Date();return new Date(n.getFullYear(),n.getMonth(),n.getDate()).getTime()}
 function per(){var n=new Date(),d=t0(),w=(n.getDay()+6)%7;return[["Aujourd’hui",d],["Cette semaine",d-w*864e5],["Ce mois",new Date(n.getFullYear(),n.getMonth(),1).getTime()],["Cette année",new Date(n.getFullYear(),0,1).getTime()],["Général",0]]}
 function vBilan(){var SH=shopsOf(U.mid),ids={};if(bs!="all"&&!S.shops[bs])bs="all";SH.forEach(function(s){if(bs=="all"||s.id==bs)ids[s.id]=1});
 var h='<div class="card"><select onchange="bs=this.value;render()"><option value="all">Tous mes établissements</option>'+SH.map(function(s){return'<option value="'+s.id+'"'+(bs==s.id?" selected":"")+'>'+esc(s.nom)+'</option>'}).join("")+'</select><h2>Vendu et acheté</h2>';
-per().forEach(function(a){var v=0,c=0,b=0;S.sales.forEach(function(x){if(ids[x.s]&&x.d>=a[1]){v+=x.prix;c+=x.cost||0}});S.achats.forEach(function(x){if(ids[x.s]&&x.d>=a[1])b+=x.cout||0});
+per().forEach(function(a){var v=0,c=0,b=0;E.sales.forEach(function(x){if(ids[x.s]&&x.d>=a[1]){v+=x.prix;c+=x.cost||0}});E.achats.forEach(function(x){if(ids[x.s]&&x.d>=a[1])b+=x.cout||0});
 h+='<div class="row"><div class="g"><b>'+a[0]+'</b></div><div style="text-align:right">Vendu <b>'+fmt(v)+'</b><br><span class="mut">Acheté '+fmt(b)+' · Marge '+fmt(v-c)+'</span></div></div>'});
 h+='</div><div class="card"><h2>Stock restant</h2>';var tA=0,tV=0,n=0;
-Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return ids[p.s]&&!empty(p)}).sort(function(a,b){return a.s<b.s?-1:a.s>b.s?1:a.n-b.n}).forEach(function(p){var a=sg(p)*AG(p)+sd(p)*AD(p),v=val(p);tA+=a;tV+=v;n++;
+Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return ids[p.s]&&!p.x&&!empty(p)}).sort(function(a,b){return a.s<b.s?-1:a.s>b.s?1:a.n-b.n}).forEach(function(p){var a=valA(p),v=val(p);tA+=a;tV+=v;n++;
 h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+stk(p)+(bs=="all"&&S.shops[p.s]?' · '+esc(S.shops[p.s].nom):'')+'</div></div><div style="text-align:right" class="mut">Achat '+fmt(a)+'<br>Vente '+fmt(v)+'</div></div>'});
 if(!n)h+='<p class="mut">Aucun stock.</p>';return h+'<p class="tot">Valeur du stock</p><div>À l’achat : <b>'+fmt(tA)+'</b></div><div>À la vente : <b>'+fmt(tV)+'</b></div></div>'}
-function vRapports(){var ids={};shopsOf(U.mid).forEach(function(s){ids[s.id]=1});var L=S.reports.filter(function(r){return ids[r.s]}).sort(function(a,b){return b.d-a.d}),h='<div class="card"><h2>Rapports des ouvriers</h2>';
-L.slice(0,100).forEach(function(r){var d=new Date(r.d);h+='<details style="padding:9px 0;border-bottom:1px solid var(--bd)"><summary><b>'+esc(r.by)+'</b> · '+d.toLocaleDateString("fr-FR")+' '+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+' <b style="float:right">'+fmt(r.total)+'</b><div class="mut">'+esc((S.shops[r.s]||{}).nom||"")+(r.decl?' · Total déclaré '+fmt(r.decl):'')+'</div></summary>'+r.lines.map(function(l){return'<div class="mut">'+esc(l.nom)+' · '+qtxt(l.g||0,l.q)+' = '+fmt(l.m)+'</div>'}).join("")+'</details>'});
+function vRapports(){var ids={};shopsOf(U.mid).forEach(function(s){ids[s.id]=1});var L=E.reports.filter(function(r){return ids[r.s]}).sort(function(a,b){return b.d-a.d}),h='<div class="card"><h2>Rapports des ouvriers</h2>';
+L.slice(0,100).forEach(function(r){var d=new Date(r.d);h+='<details style="padding:9px 0;border-bottom:1px solid var(--bd)"><summary><b>'+esc(r.by)+'</b> · '+d.toLocaleDateString("fr-FR")+' '+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+' <b style="float:right">'+fmt(r.total)+'</b><div class="mut">'+esc((S.shops[r.s]||{}).nom||"")+(r.decl?' · Total déclaré '+fmt(r.decl):'')+'</div></summary>'+r.lines.map(function(l){return'<div class="mut">'+esc(l.nom)+' · '+ltxt(l,r.s)+' = '+fmt(l.m)+'</div>'}).join("")+(canEd()?'<div style="text-align:right;margin-top:6px">'+acts("reports",r.id,1)+'</div>':'')+'</details>'});
 if(!L.length)h+='<p class="mut">Aucun rapport reçu.</p>';return h+'</div>'}
-function recToday(){var T={};S.sales.forEach(function(x){if(x.s==cur&&x.wid==U.id&&x.d>=t0()){var k=x.n||"adj",t=T[k]||(T[k]={n:x.n,nom:x.nom,q:0,g:0,m:0});t.q+=x.qg?(x.qd||0):(x.qd==null?1:x.qd);t.g+=x.qg||0;t.m+=x.prix}});return Object.keys(T).map(function(k){return T[k]})}
+function recToday(){var T={};E.sales.forEach(function(x){if(x.s==cur&&x.wid==U.id&&x.d>=t0()){var k=x.n||"adj",t=T[k]||(T[k]={n:x.n,nom:x.nom,q:0,g:0,m:0});t.q+=x.qg?(x.qd||0):(x.qd==null?1:x.qd);t.g+=x.qg||0;t.m+=x.prix;if(x.qc!=null)t.qc=(t.qc||0)+x.qc}});return Object.keys(T).map(function(k){return T[k]})}
 function rpS(n,f,v){var m=rp.m[n]||(rp.m[n]={});m[f]=v}
-function rapLines(){var man=[];shopItems().forEach(function(p){var m=rp.m[p.n];if(!m)return;var q=+m.q||0,a=+m.m||0;if(!(m.c||q>0||a>0))return;q=q||1;man.push({n:p.n,nom:p.nom,q:q,g:0,m:a||q*p.detail})});return{rec:recToday(),man:man}}
+function rapLines(){var man=[];shopItems().forEach(function(p){var m=rp.m[p.n];if(!m)return;var q=+m.q||0,a=+m.m||0;if(!(m.c||q>0||a>0))return;q=q||1;man.push(isPh(p)?{n:p.n,nom:p.nom,q:q,g:0,qc:q,m:a||q*PX(p).c}:{n:p.n,nom:p.nom,q:q,g:0,m:a||q*p.detail})});return{rec:recToday(),man:man}}
 function vRap(){return rp.step=="s"?rapSum():rapEdit()}
 function rapEdit(){var R=recToday(),tot=0;R.forEach(function(l){tot+=l.m});
 var h='<div class="card"><h2>Rapport du jour</h2><label class="f">💰 Montant total vendu aujourd’hui (FC)</label><input type="number" placeholder="Ex. 150000" value="'+esc(rp.decl)+'" oninput="rp.decl=this.value"><div class="mut">Déjà enregistré dans « Vendre » : <b>'+fmt(tot)+'</b>. Si votre total est plus grand, la différence est ajoutée aux ventes du jour.</div></div><div class="card"><h2>Produits vendus (facultatif)</h2><div class="mut">Cochez les produits vendus, avec la quantité et le montant si vous voulez. Sans montant, le prix de détail est utilisé.</div>'+sb();
 list().forEach(function(p){var m=rp.m[p.n]||{};h+='<div class="row" style="flex-wrap:nowrap"><input type="checkbox" '+(m.c?"checked":"")+' onchange="rpS('+p.n+',\'c\',this.checked)"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+fmt(p.detail)+'</div></div><input style="width:62px;margin:0" type="number" placeholder="Qté" value="'+esc(m.q||"")+'" oninput="rpS('+p.n+',\'q\',this.value)"><input style="width:92px;margin:0" type="number" placeholder="Montant" value="'+esc(m.m||"")+'" oninput="rpS('+p.n+',\'m\',this.value)"></div>'});
 h+='</div><div class="card"><button onclick="rp.step=\'s\';render()">Envoyer mon rapport</button></div>';
-var M=S.reports.filter(function(r){return r.wid==U.id}).sort(function(a,b){return b.d-a.d}).slice(0,5);
+var M=E.reports.filter(function(r){return r.wid==U.id}).sort(function(a,b){return b.d-a.d}).slice(0,5);
 if(M.length){h+='<div class="card"><h2>Mes derniers rapports</h2>';M.forEach(function(r){h+='<div class="row"><div class="g">'+new Date(r.d).toLocaleDateString("fr-FR")+'</div><b>'+fmt(r.total)+'</b></div>'});h+='</div>'}return h}
 function rapSum(){var R=rapLines(),all=R.rec.concat(R.man),comp=0,D=+rp.decl||0;all.forEach(function(l){comp+=l.m});
 var h='<div class="card"><h2>Rapport synthétique</h2><div class="mut">'+esc(U.nom)+' · '+new Date().toLocaleDateString("fr-FR")+' · '+esc((S.shops[cur]||{}).nom||"")+'</div>';
-all.forEach(function(l){h+='<div class="row"><div class="g"><b>'+esc(l.nom)+'</b><div class="mut">'+qtxt(l.g,l.q)+'</div></div><b>'+fmt(l.m)+'</b></div>'});
+all.forEach(function(l){h+='<div class="row"><div class="g"><b>'+esc(l.nom)+'</b><div class="mut">'+ltxt(l,cur)+'</div></div><b>'+fmt(l.m)+'</b></div>'});
 if(!all.length)h+='<p class="mut">Aucun produit détaillé.</p>';
 h+='<div class="row"><div class="g">Total des produits</div><b>'+fmt(comp)+'</b></div>'+(D>0?'<div class="row"><div class="g">Total déclaré</div><b>'+fmt(D)+'</b></div>':'');
 if(D>0&&D<comp)h+='<p class="mut">Le total déclaré est inférieur aux ventes enregistrées : le total retenu sera '+fmt(comp)+'.</p>';
 return h+'<p class="tot">Total retenu : '+fmt(Math.max(comp,D))+'</p><button class="s" onclick="rp.step=\'e\';render()">Modifier</button> <button onclick="sendRp()">Envoyer à mon patron</button></div>'}
 function sendRp(){var R=rapLines(),all=R.rec.concat(R.man),comp=0,D=+rp.decl||0;if(!all.length&&!(D>0))return alert("Rien à envoyer.");all.forEach(function(l){comp+=l.m});
-R.man.forEach(function(l){var p=S.items[cur+"_"+l.n],x=mkSale(p,l.q,0,l.m,U.nom);S.sales.push(x);queue("ventes/"+x.id,x)});
+R.man.forEach(function(l){var p=S.items[cur+"_"+l.n],x=isPh(p)?mkSaleP(p,"c",l.q,l.m,U.nom):mkSale(p,l.q,0,l.m,U.nom);S.sales.push(x);queue("ventes/"+x.id,x)});
 var diff=D-comp;if(diff>0){var a={id:"s"+Date.now()+Math.random().toString(36).slice(2,6),s:cur,n:0,nom:"Ventes du jour (total déclaré)",prix:diff,cost:0,qd:0,qg:0,by:U.nom,wid:U.id,d:Date.now(),adj:1};S.sales.push(a);queue("ventes/"+a.id,a);all.push({n:0,nom:a.nom,q:0,g:0,m:diff})}
-var tot=comp+(diff>0?diff:0),r={id:"r"+Date.now()+Math.random().toString(36).slice(2,5),s:cur,wid:U.id,by:U.nom,d:Date.now(),lines:all.map(function(l){return{n:l.n,nom:l.nom,q:l.q,g:l.g||0,m:l.m}}),total:tot,decl:D};S.reports.push(r);queue("rapports/"+r.id,r);rp={step:"e",m:{},decl:""};alert("Rapport envoyé à votre patron.");render()}
+var tot=comp+(diff>0?diff:0),r={id:"r"+Date.now()+Math.random().toString(36).slice(2,5),s:cur,wid:U.id,by:U.nom,d:Date.now(),lines:all.map(function(l){return{n:l.n,nom:l.nom,q:l.q,g:l.g||0,qc:l.qc,m:l.m}}),total:tot,decl:D};S.reports.push(r);queue("rapports/"+r.id,r);rp={step:"e",m:{},decl:""};alert("Rapport envoyé à votre patron.");render()}
 var tb="d";
 function nf(n){return Number(n||0).toLocaleString("fr-FR",{maximumFractionDigits:2})}
-function vTableau(){var v0=0,vt=0,ct=0,bt=0,sv=0,rup=0,d0=t0(),dueT=0,paidT=0;S.dettes.forEach(function(d){if(d.s!=cur)return;var z=dstate(d);if(!z.x){dueT+=z.reste;paidT+=z.paid}});
-S.sales.forEach(function(x){if(x.s!=cur)return;vt+=x.prix;ct+=x.cost||0;if(x.d>=d0)v0+=x.prix});
-S.achats.forEach(function(x){if(x.s==cur)bt+=x.cout||0});
-shopItems().forEach(function(p){sv+=sg(p)*AG(p)+sd(p)*AD(p);if(empty(p))rup++});
+function vTableau(){var v0=0,vt=0,ct=0,bt=0,sv=0,rup=0,d0=t0(),dueT=0,paidT=0;E.dettes.forEach(function(d){if(d.s!=cur)return;var z=dstate(d);if(!z.x){dueT+=z.reste;paidT+=z.paid}});
+E.sales.forEach(function(x){if(x.s!=cur)return;vt+=x.prix;ct+=x.cost||0;if(x.d>=d0)v0+=x.prix});
+E.achats.forEach(function(x){if(x.s==cur)bt+=x.cout||0});
+shopItems().forEach(function(p){sv+=valA(p);if(empty(p))rup++});
 var h='<div class="kpis"><div class="kpi"><small>Vendu aujourd’hui</small><b>'+fmt(v0)+'</b></div><div class="kpi b"><small>Vendu au total</small><b>'+fmt(vt)+'</b></div><div class="kpi p"><small>Bénéfice total</small><b>'+fmt(vt-ct)+'</b></div><div class="kpi o"><small>Acheté au total</small><b>'+fmt(bt)+'</b></div><div class="kpi"><small>Valeur du stock (achat)</small><b>'+fmt(sv)+'</b></div><div class="kpi o"><small>Produits épuisés</small><b>'+rup+'</b></div><div class="kpi o"><small>Dettes à recevoir</small><b>'+fmt(dueT)+'</b></div><div class="kpi"><small>Dettes remboursées</small><b>'+fmt(paidT)+'</b></div></div>';
-h+='<div class="card"><h2>Ventes totales</h2>';per().forEach(function(a){var v=0;S.sales.forEach(function(x){if(x.s==cur&&x.d>=a[1])v+=x.prix});h+='<div class="row"><div class="g">'+a[0]+'</div><b>'+fmt(v)+'</b></div>'});h+='</div>';
-var g=tb=="g",m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),ids={},vm=0,cm=0,dm=0,sm=0;shopsOf(U.mid).forEach(function(z){ids[z.id]=1});
-S.sales.forEach(function(x){if(ids[x.s]&&x.d>=m0){vm+=x.prix;cm+=x.cost||0}});S.depenses.forEach(function(x){if(x.mid==U.mid&&x.d>=m0)dm+=x.montant});S.paies.forEach(function(x){if(x.mid==U.mid&&x.d>=m0)sm+=x.montant});
+h+='<div class="card"><h2>Ventes totales</h2>';per().forEach(function(a){var v=0;E.sales.forEach(function(x){if(x.s==cur&&x.d>=a[1])v+=x.prix});h+='<div class="row"><div class="g">'+a[0]+'</div><b>'+fmt(v)+'</b></div>'});h+='</div>';
+var lv=isPhShop()?(tb=="b"||tb=="p"?tb:"c"):null,g=tb=="g",m0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),ids={},vm=0,cm=0,dm=0,sm=0;shopsOf(U.mid).forEach(function(z){ids[z.id]=1});
+E.sales.forEach(function(x){if(ids[x.s]&&x.d>=m0){vm+=x.prix;cm+=x.cost||0}});E.depenses.forEach(function(x){if(x.mid==U.mid&&x.d>=m0)dm+=x.montant});E.paies.forEach(function(x){if(x.mid==U.mid&&x.d>=m0)sm+=x.montant});
 var net=vm-cm-dm-sm;h+='<div class="card"><h2>Ce mois-ci (tous mes établissements)</h2><div class="row"><div class="g">Vendu</div><b>'+fmt(vm)+'</b></div><div class="row"><div class="g">Marge sur les ventes</div><b>'+fmt(vm-cm)+'</b></div><div class="row"><div class="g">Dépenses</div><b>'+fmt(dm)+'</b></div><div class="row"><div class="g">Salaires payés</div><b>'+fmt(sm)+'</b></div><div class="row"><div class="g"><b>Bénéfice net</b></div><b class="'+(net>=0?"pos":"neg")+'">'+fmt(net)+'</b></div></div>';
-h+='<div class="card"><h2>Tableau des produits</h2><div class="tabs"><button class="'+(g?"":"on")+'" onclick="tb=\'d\';render()">Au détail</button><button class="'+(g?"on":"")+'" onclick="tb=\'g\';render()">En gros</button></div>'+sb()+'<div class="mut" style="margin-bottom:6px">Montants en FC, '+(g?"par unité en gros":"par pièce")+'.</div><div class="tw"><table><tr><th>N°</th><th>Produit</th><th class="r">Prix d’achat</th><th class="r">Prix de vente</th><th class="r">Bénéfice</th></tr>';
-list().forEach(function(p){var a=g?AG(p):AD(p),v=g?(p.gros||0):(p.detail||0),b=v-a,ok=v>0;
+h+='<div class="card"><h2>Tableau des produits</h2><div class="tabs">'+(lv?[["c","Comprimé"],["p","Plaquette"],["b","Boîte"]].map(function(a){return'<button class="'+(lv==a[0]?"on":"")+'" onclick="tb=\''+a[0]+'\';render()">'+a[1]+'</button>'}).join(""):'<button class="'+(g?"":"on")+'" onclick="tb=\'d\';render()">Au détail</button><button class="'+(g?"on":"")+'" onclick="tb=\'g\';render()">En gros</button>')+'</div>'+sb()+'<div class="mut" style="margin-bottom:6px">Montants en FC, '+(lv?{c:"par comprimé",p:"par plaquette",b:"par boîte"}[lv]:g?"par unité en gros":"par pièce")+'.</div><div class="tw"><table><tr><th>N°</th><th>Produit</th><th class="r">Prix d’achat</th><th class="r">Prix de vente</th><th class="r">Bénéfice</th></tr>';
+list().forEach(function(p){var a,v;if(lv){a=PA(p)[lv];v=PX(p)[lv]}else{a=g?AG(p):AD(p);v=g?(p.gros||0):(p.detail||0)}var b=v-a,ok=v>0;
 h+='<tr><td><b>'+code(p)+'</b></td><td>'+esc(p.nom)+'</td><td class="r">'+nf(a)+'</td><td class="r">'+(ok?nf(v):"—")+'</td><td class="r '+(ok?(b>=0?"pos":"neg"):"")+'">'+(ok?nf(b)+(a>0?'<br><span class="mut">'+Math.round(b/a*100)+' %</span>':''):"—")+'</td></tr>'});
 return h+'</table></div></div>'}
 var pay=null,SG={d:false,has:false};
@@ -302,40 +399,41 @@ var st=function(e){e.preventDefault();SG.d=true;var p=r(e);x.beginPath();x.moveT
 c.addEventListener("touchstart",st,{passive:false});c.addEventListener("touchmove",mv,{passive:false});c.addEventListener("touchend",en);c.addEventListener("mousedown",st);c.addEventListener("mousemove",mv);window.addEventListener("mouseup",en)}
 function clrSig(){var c=document.getElementById("sg");if(c)c.getContext("2d").clearRect(0,0,c.width,c.height);SG.has=false}
 function vSal(){if(pay)return vPay();var mo=mkey(),W=workersOf(),h='<div class="card"><h2>Salaires · '+mlabel(mo)+'</h2>';
-W.forEach(function(w){var p=S.paies.filter(function(x){return x.wid==w.id&&x.mois==mo})[0];h+='<div class="row"><div class="g"><b>'+esc(w.nom)+'</b><div class="mut">Salaire du mois : '+fmt(w.sal)+'</div></div><span class="badge '+(p?"ok":"no")+'">'+(p?"Payé":"Non payé")+'</span><button class="s sm" onclick="setSal(\''+w.id+'\')">Salaire</button>'+(p?'':'<button class="sm" onclick="startPay(\''+w.id+'\')">Payer</button>')+'</div>'});
+W.forEach(function(w){var p=E.paies.filter(function(x){return x.wid==w.id&&x.mois==mo})[0];h+='<div class="row"><div class="g"><b>'+esc(w.nom)+'</b><div class="mut">Salaire du mois : '+fmt(w.sal)+'</div></div><span class="badge '+(p?"ok":"no")+'">'+(p?"Payé":"Non payé")+'</span><button class="s sm" onclick="setSal(\''+w.id+'\')">Salaire</button>'+(p?'':'<button class="sm" onclick="startPay(\''+w.id+'\')">Payer</button>')+'</div>'});
 if(!W.length)h+='<p class="mut">Créez d’abord des ouvriers dans l’onglet Ouvriers.</p>';h+='</div>';
-var P=S.paies.filter(function(x){return x.mid==U.mid}).sort(function(a,b){return b.d-a.d});
+var P=E.paies.filter(function(x){return x.mid==U.mid}).sort(function(a,b){return b.d-a.d});
 h+='<div class="card"><h2>Historique des paiements</h2>';
-P.slice(0,100).forEach(function(p){h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+mlabel(p.mois)+' · payé le '+new Date(p.d).toLocaleDateString("fr-FR")+'</div></div><div style="text-align:right"><b>'+fmt(p.montant)+'</b><br>'+sigImg(p)+'</div></div>'});
+P.slice(0,100).forEach(function(p){h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+mlabel(p.mois)+' · payé le '+new Date(p.d).toLocaleDateString("fr-FR")+'</div></div><div style="text-align:right"><b>'+fmt(p.montant)+'</b><br>'+sigImg(p)+'</div>'+acts("paies",p.id,1)+'</div>'});
 if(!P.length)h+='<p class="mut">Aucun paiement.</p>';return h+'</div>'}
 function setSal(id){var w=S.staff[id],v=prompt("Salaire mensuel de "+w.nom+" (FC)",w.sal||0);if(v===null)return;w.sal=Math.max(0,+v||0);put("staff",w);render()}
 function startPay(id){pay={wid:id,mois:mkey()};SG.has=false;render()}
 function vPay(){var w=S.staff[pay.wid];return'<div class="card"><h2>Paiement du salaire</h2><p><b>'+esc(w.nom)+'</b></p><label class="f">Mois</label><select id="pmo">'+months().map(function(m){return'<option value="'+m+'"'+(m==pay.mois?" selected":"")+'>'+mlabel(m)+'</option>'}).join("")+'</select><label class="f">Montant payé (FC)</label><input id="pm" type="number" value="'+(w.sal||"")+'"><label class="f">Signature de l’ouvrier (avec le doigt)</label><canvas id="sg" width="320" height="140" style="width:100%;height:140px;background:#fff;border:2px dashed #b6c4d2;border-radius:12px;touch-action:none"></canvas><div style="margin-top:10px"><button class="s" onclick="clrSig()">Effacer</button> <button class="s" onclick="pay=null;render()">Annuler</button> <button onclick="okPay()">Valider le paiement</button></div></div>'}
 function okPay(){var w=S.staff[pay.wid],mo=g("pmo"),m=+g("pm");if(!(m>0))return alert("Indiquez le montant payé.");if(!SG.has)return alert("La signature de l’ouvrier est requise.");
-if(S.paies.some(function(x){return x.wid==w.id&&x.mois==mo})&&!confirm("Un paiement existe déjà pour ce mois. Continuer ?"))return;
+if(E.paies.some(function(x){return x.wid==w.id&&x.mois==mo})&&!confirm("Un paiement existe déjà pour ce mois. Continuer ?"))return;
 var c=document.getElementById("sg"),p={id:"p"+Date.now()+Math.random().toString(36).slice(2,5),mid:U.mid,wid:w.id,nom:w.nom,mois:mo,montant:m,sig:c&&c.toDataURL?c.toDataURL("image/png"):"",by:U.nom,d:Date.now()};
 S.paies.push(p);queue("paies/"+p.id,p);pay=null;alert("Paiement enregistré.");render()}
-function vDep(){var M=U.role=="M",d0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),L=S.depenses.filter(function(x){return M?x.mid==U.mid:x.wid==U.id}).sort(function(a,b){return b.d-a.d}),tm=0,tt=0;
+function vDep(){var M=U.role=="M",d0=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),L=E.depenses.filter(function(x){return M?x.mid==U.mid:x.wid==U.id}).sort(function(a,b){return b.d-a.d}),tm=0,tt=0;
 L.forEach(function(x){tt+=x.montant;if(x.d>=d0)tm+=x.montant});
 var h='<div class="card"><h2>Nouvelle dépense</h2><input id="dm" placeholder="Motif (ex. transport, électricité)"><input id="dp" type="number" placeholder="Montant (FC)"><button onclick="addDep()">Enregistrer la dépense</button></div><div class="card"><div>Ce mois : <b>'+fmt(tm)+'</b> · Total : <b>'+fmt(tt)+'</b></div>';
-L.slice(0,100).forEach(function(x){var d=new Date(x.d);h+='<div class="row"><div class="g"><b>'+esc(x.motif)+'</b><div class="mut">'+esc(x.by)+' · '+d.toLocaleDateString("fr-FR")+(M&&x.s&&S.shops[x.s]?' · '+esc(S.shops[x.s].nom):'')+'</div></div><b>'+fmt(x.montant)+'</b></div>'});
+L.slice(0,100).forEach(function(x){var d=new Date(x.d);h+='<div class="row"><div class="g"><b>'+esc(x.motif)+'</b><div class="mut">'+esc(x.by)+' · '+d.toLocaleDateString("fr-FR")+(M&&x.s&&S.shops[x.s]?' · '+esc(S.shops[x.s].nom):'')+'</div></div><b>'+fmt(x.montant)+'</b>'+(M?acts("depenses",x.id):'')+'</div>'});
 if(!L.length)h+='<p class="mut">Aucune dépense.</p>';h+='</div>';
-if(!M){var P=S.paies.filter(function(x){return x.wid==U.id}).sort(function(a,b){return b.d-a.d});h+='<div class="card"><h2>Mes salaires reçus</h2>';P.forEach(function(p){h+='<div class="row"><div class="g"><b>'+mlabel(p.mois)+'</b></div><div style="text-align:right"><b>'+fmt(p.montant)+'</b><br>'+sigImg(p)+'</div></div>'});if(!P.length)h+='<p class="mut">Aucun paiement.</p>';h+='</div>'}
+if(!M){var P=E.paies.filter(function(x){return x.wid==U.id}).sort(function(a,b){return b.d-a.d});h+='<div class="card"><h2>Mes salaires reçus</h2>';P.forEach(function(p){h+='<div class="row"><div class="g"><b>'+mlabel(p.mois)+'</b></div><div style="text-align:right"><b>'+fmt(p.montant)+'</b><br>'+sigImg(p)+'</div></div>'});if(!P.length)h+='<p class="mut">Aucun paiement.</p>';h+='</div>'}
 return h}
 function addDep(){var mo=g("dm").trim(),m=+g("dp");if(!mo||!(m>0))return alert("Motif et montant requis.");var x={id:"d"+Date.now()+Math.random().toString(36).slice(2,5),mid:U.mid,s:cur||"",wid:U.id,by:U.role=="M"?"Patron":U.nom,role:U.role,motif:mo,montant:m,d:Date.now()};S.depenses.push(x);queue("depenses/"+x.id,x);render()}
 
 var dtf="n";
-function dstate(d){var p=0,x=0;S.remb.forEach(function(r){if(r.did==d.id){if(r.typ=="x")x=1;else p+=r.montant}});var reste=Math.max(0,d.montant-p);return{paid:p,reste:reste,x:x,lab:x?"Annulée":reste<=0?"Remboursé":p>0?"Partiel":"Non remboursé"}}
-function vDettes(){var L=S.dettes.filter(function(z){return z.s==cur}).sort(function(a,b){return b.d-a.d}),due=0,pd=0,M=U.role=="M";
+function dstate(d){var p=0,x=0;E.remb.forEach(function(r){if(r.did==d.id){if(r.typ=="x")x=1;else p+=r.montant}});var reste=Math.max(0,d.montant-p);return{paid:p,reste:reste,x:x,lab:x?"Annulée":reste<=0?"Remboursé":p>0?"Partiel":"Non remboursé"}}
+function vDettes(){var L=E.dettes.filter(function(z){return z.s==cur}).sort(function(a,b){return b.d-a.d}),due=0,pd=0,M=U.role=="M";
 L.forEach(function(d){var z=dstate(d);if(!z.x){due+=z.reste;pd+=z.paid}});
 var h='<div class="kpis"><div class="kpi o"><small>À recevoir</small><b>'+fmt(due)+'</b></div><div class="kpi"><small>Déjà remboursé</small><b>'+fmt(pd)+'</b></div></div>';
 h+='<div class="card"><h2>Nouvelle dette</h2><label class="f">Nom de l’emprunteur</label><input id="dn"><label class="f">Numéro de téléphone</label><input id="dt" type="tel"><div class="two"><div><label class="f">N° du produit (facultatif)</label><input id="dq" type="number"></div><div><label class="f">Montant (FC)</label><input id="dm2" type="number"></div></div><label class="f">Produit emprunté</label><input id="dp2" list="dpl" placeholder="Nom du produit"><datalist id="dpl">'+shopItems().map(function(p){return'<option value="'+esc(p.nom)+'">'+code(p)+'</option>'}).join("")+'</datalist><button onclick="addDette()">Enregistrer la dette</button></div>';
 h+='<div class="card"><div class="tabs">'+[["n","Non remboursées"],["r","Remboursées"],["t","Toutes"]].map(function(a){return'<button class="'+(dtf==a[0]?"on":"")+'" onclick="dtf=\''+a[0]+'\';render()">'+a[1]+'</button>'}).join("")+'</div>';
 var n=0;
 L.forEach(function(d){var z=dstate(d);if(dtf=="n"&&(z.x||z.reste<=0))return;if(dtf=="r"&&(z.x||z.reste>0))return;n++;
-var H=S.remb.filter(function(r){return r.did==d.id&&r.typ!="x"}).sort(function(a,b){return a.d-b.d}),cl=z.x?"gy":z.reste<=0?"ok":z.paid>0?"wa":"no";
+var H=E.remb.filter(function(r){return r.did==d.id&&r.typ!="x"}).sort(function(a,b){return a.d-b.d}),cl=z.x?"gy":z.reste<=0?"ok":z.paid>0?"wa":"no";
 h+='<div style="padding:10px 0;border-bottom:1px solid var(--bd)"><div style="display:flex;justify-content:space-between;gap:8px"><div class="g"><b>'+esc(d.nom)+'</b> <span class="badge '+cl+'">'+z.lab+'</span><div class="mut">'+(d.tel?'<a href="tel:'+esc(d.tel)+'">'+esc(d.tel)+'</a> · ':'')+esc((d.pnum?d.pnum+" · ":"")+(d.produit||"—"))+' · '+new Date(d.d).toLocaleDateString("fr-FR")+' · '+esc(d.by)+'</div></div><div style="text-align:right"><b>'+fmt(d.montant)+'</b><div class="mut">Reste '+fmt(z.reste)+'</div></div></div>';
 if(!z.x&&z.reste>0)h+='<div style="margin-top:6px"><button class="sm" onclick="rembDette(\''+d.id+'\')">Rembourser…</button> <button class="s sm" onclick="rembDette(\''+d.id+'\',1)">✔ Tout remboursé</button>'+(M?' <button class="s sm" onclick="annulDette(\''+d.id+'\')">Annuler</button>':'')+'</div>';
+if(M)h+='<div style="margin-top:6px">'+acts("dettes",d.id)+'</div>';
 if(H.length)h+='<details style="margin-top:6px"><summary style="color:var(--mut);font-weight:600">Remboursements ('+H.length+')</summary>'+H.map(function(r){return'<div class="mut">'+new Date(r.d).toLocaleDateString("fr-FR")+' · '+esc(r.by)+' : <b>'+fmt(r.montant)+'</b></div>'}).join("")+'</details>';
 h+='</div>'});
 if(!n)h+='<p class="mut">Aucune dette dans cette liste.</p>';return h+'</div>'}
@@ -343,14 +441,14 @@ function addDette(){var nom=g("dn").trim(),m=+g("dm2"),pr=g("dp2").trim(),pn=Mat
 if(pn){var it=S.items[cur+"_"+pn];if(it){pnum=code(it);if(!pr)pr=it.nom}}
 var x={id:"t"+Date.now()+Math.random().toString(36).slice(2,5),mid:U.mid,s:cur||"",nom:nom,tel:g("dt").trim(),pnum:pnum,produit:pr,montant:m,by:U.role=="M"?"Patron":U.nom,wid:U.id,d:Date.now()};S.dettes.push(x);queue("dettes/"+x.id,x);render()}
 function mkRemb(d,typ,m){var r={id:"y"+Date.now()+Math.random().toString(36).slice(2,5),did:d.id,mid:d.mid,s:d.s,typ:typ,montant:m,by:U.role=="M"?"Patron":U.nom,d:Date.now()};S.remb.push(r);queue("remb/"+r.id,r)}
-function rembDette(id,all){var d=S.dettes.filter(function(z){return z.id==id})[0];if(!d)return;var z=dstate(d),m;
+function rembDette(id,all){var d=E.dettes.filter(function(z){return z.id==id})[0];if(!d)return;var z=dstate(d),m;
 if(all){if(!confirm("Marquer la dette de "+d.nom+" comme entièrement remboursée ("+fmt(z.reste)+") ?"))return;m=z.reste}
 else{var v=prompt("Montant remboursé par "+d.nom+" (reste "+fmt(z.reste)+")",z.reste);if(v===null)return;m=+v;if(!(m>0))return alert("Montant invalide.");if(m>z.reste)m=z.reste}
 if(m>0)mkRemb(d,"p",m);render()}
-function annulDette(id){var d=S.dettes.filter(function(z){return z.id==id})[0];if(!d||U.role!="M")return;if(!confirm("Annuler la dette de "+d.nom+" ? Elle ne sera plus comptée."))return;mkRemb(d,"x",0);render()}
+function annulDette(id){var d=E.dettes.filter(function(z){return z.id==id})[0];if(!d||U.role!="M")return;if(!confirm("Annuler la dette de "+d.nom+" ? Elle ne sera plus comptée."))return;mkRemb(d,"x",0);render()}
 
 function vOuv(){var SH=shopsOf(U.mid),h='<div class="card"><h2>Créer un ouvrier</h2><input id="wi" placeholder="Identifiant de connexion (ex. marie)" autocapitalize="none"><input id="wn" placeholder="Nom de l’ouvrier"><input id="wp" type="password" inputmode="numeric" placeholder="Code secret (4 caractères min.)"><button onclick="addW()">Créer</button><p class="mut">Il est attribué à l’établissement affiché en haut. Vous pouvez changer cela ensuite.</p></div><div class="card">',n=0;
-Object.keys(S.staff).map(function(k){return S.staff[k]}).filter(function(w){return w.mid==U.mid&&!w.x}).forEach(function(w){n++;h+='<div class="row"><div class="g"><b>'+esc(w.nom)+'</b> <span class="mut">@'+esc(w.id)+'</span><div>'+SH.map(function(s){return'<label class="lb"><input type="checkbox" '+((w.sh||[]).indexOf(s.id)>-1?"checked":"")+' onchange="tg(\''+w.id+'\',\''+s.id+'\')"> '+ic(s)+' '+esc(s.nom)+'</label>'}).join("")+'</div></div><button class="s sm" onclick="codeW(\''+w.id+'\')">Code</button><button class="r sm" onclick="delW(\''+w.id+'\')">Supprimer</button></div>'});
+Object.keys(S.staff).map(function(k){return S.staff[k]}).filter(function(w){return w.mid==U.mid&&!w.x}).forEach(function(w){n++;h+='<div class="row"><div class="g"><b>'+esc(w.nom)+'</b> <span class="mut">@'+esc(w.id)+'</span><div>'+SH.map(function(s){return'<label class="lb"><input type="checkbox" '+((w.sh||[]).indexOf(s.id)>-1?"checked":"")+' onchange="tg(\''+w.id+'\',\''+s.id+'\')"> '+ic(s)+' '+esc(s.nom)+'</label>'}).join("")+'</div></div><button class="s sm" onclick="editW(\''+w.id+'\')">Nom</button><button class="s sm" onclick="codeW(\''+w.id+'\')">Code</button><button class="r sm" onclick="delW(\''+w.id+'\')">Supprimer</button></div>'});
 if(!n)h+='<p class="mut">Aucun ouvrier.</p>';return h+'</div>'}
 function addW(){var id=g("wi").trim().toLowerCase(),n=g("wn").trim(),p=g("wp").trim();if(!n||p.length<4)return alert("Nom et code (4 caractères min.) requis.");if(!idOk(id))return;
 put("staff",{id:id,mid:U.mid,nom:n,pin:H(p),sh:cur?[cur]:[],c:Date.now()});render()}
@@ -358,171 +456,10 @@ function tg(wid,sid){var w=S.staff[wid],a=w.sh||[],i=a.indexOf(sid);if(i>-1)a.sp
 function codeW(id){var p=prompt("Nouveau code secret (4 caractères min.)");if(p===null)return;if(p.trim().length<4)return alert("Code trop court.");var w=S.staff[id];w.pin=H(p.trim());put("staff",w);alert("Code modifié.")}
 function delW(id){if(!confirm("Supprimer cet ouvrier ?"))return;var w=S.staff[id];w.x=1;put("staff",w);render()}
 function vEtab(){var L=shopsOf(U.mid),h='<div class="card"><h2>Nouvel établissement</h2><select id="et"><option value="ph">💊 Pharmacie</option><option value="bq">🛒 Boutique</option></select><input id="en" placeholder="Nom (ex. Pharmacie de Garde)"><button onclick="addS(U.mid)">Créer</button></div><div class="card"><h2>Mes établissements</h2>';
-L.forEach(function(s){h+='<div class="row"><div class="g"><b>'+ic(s)+' '+esc(s.nom)+'</b></div></div>'});
+L.forEach(function(s){h+='<div class="row"><div class="g"><b>'+ic(s)+' '+esc(s.nom)+'</b></div><button class="s sm" onclick="renS(\''+s.id+'\')">Renommer</button></div>'});
 if(!L.length)h+='<p class="mut">Aucun établissement.</p>';return h+'</div>'+(L.length?danger(L):'')}
 function vProfil(){var m=S.merchants[U.id];return'<div class="card"><h2>Mon identité</h2><input id="nm" value="'+esc(m.nom)+'"><input id="pn" value="'+esc(m.tel)+'" placeholder="Téléphone"><label class="mut">Photo</label><input type="file" accept="image/*" onchange="photo(this,function(d){var m=S.merchants[U.id];m.photo=d;U.photo=d;put(\'merchants\',m);render()})"><input id="np" type="password" inputmode="numeric" placeholder="Nouveau code (laisser vide pour ne pas changer)"><button onclick="saveProf()">Enregistrer</button></div>'}
 function saveProf(){var m=S.merchants[U.id],p=g("np").trim();if(p&&p.length<4)return alert("Code trop court.");m.nom=g("nm").trim()||m.nom;m.tel=g("pn");if(p)m.pin=H(p);U.nom=m.nom;put("merchants",m);render()}
-
-/* ===== Extension pharmacie + gestion des enregistrements (ajout non destructif) ===== */
-var salePick=null;
-function isPh(){return !!(S.shops[cur]&&S.shops[cur].type=="ph")}
-function phFactor(p){return Math.max(1,Math.floor(+p.perBox||1))*Math.max(1,Math.floor(+p.perBlister||1))}
-function phStock(p){return Math.max(0,Math.floor((p.base||0)-(qmap().d[p.s+"_"+p.n]||0)))}
-function phParts(p){
- var t=phStock(p),perB=Math.max(1,Math.floor(+p.perBlister||1)),perBox=Math.max(1,Math.floor(+p.perBox||1)),box=perB*perBox;
- var b=Math.floor(t/box);t-=b*box;var pl=Math.floor(t/perB);t-=pl*perB;
- return {box:b,blister:pl,tablet:t,total:phStock(p)};
-}
-function phQty(box,blister,tablet,p){
- return (Math.max(0,box)*p.perBox*p.perBlister)+(Math.max(0,blister)*p.perBlister)+Math.max(0,tablet);
-}
-function stk(p){if(p.pharma){var z=phParts(p);return z.box+" boîte(s) · "+z.blister+" plaquette(s) · "+z.tablet+" comprimé(s) ("+z.total+" au total)"}return sg(p)+" gros · "+sd(p)+" détail"}
-function val(p){if(p.pharma)return phStock(p)*(+p.buyTablet||0);return sg(p)*(p.gros||0)+sd(p)*(p.detail||0)}
-function pform(){
- var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nw=m=="new",ad=m=="add",ph=isPh(),
- f=function(id,l,v,t){if(typeof v=="number")v=Math.round(v*100)/100;return'<label class="f">'+l+'</label><input id="'+id+'" '+(t||'type="number" min="0"')+' value="'+esc(v==null?"":v)+'">'};
- if(ph){
-  var z=p&&p.pharma?phParts(p):{box:0,blister:0,tablet:0};
-  return '<div class="card"><h2>'+(nw?"Nouveau médicament":ad?"Ajouter du stock":"Modifier le médicament")+'</h2><label class="f">N° produit</label><input value="'+(nw?"PH-"+pad(nextN())+" (automatique)":code(p)+" (ne change jamais)")+'" disabled>'+f("f_nom","Nom du médicament",p?p.nom:"",'type="text"')+
-  '<h2>Composition du conditionnement</h2>'+f("f_perbox","Nombre de plaquettes par boîte",p&&p.pharma?p.perBox:"")+
-  f("f_perblister","Nombre de comprimés par plaquette",p&&p.pharma?p.perBlister:"")+
-  '<p class="mut">Le stock est calculé automatiquement en comprimés : boîtes × plaquettes/boîte × comprimés/plaquette, plus les plaquettes et comprimés isolés.</p>'+
-  '<h2>'+(ad?"Quantité à ajouter":"Stock initial / stock actuel")+'</h2>'+
-  f("f_box","Nombre de boîtes",ad?"":(p&&!p.pharma?sg(p):z.box))+f("f_blister","Nombre de plaquettes",ad?"":z.blister)+f("f_tablet","Nombre de comprimés",ad?"":(p&&!p.pharma?sd(p):z.tablet))+
-  '<h2>Prix d’achat (FC)</h2>'+f("f_buytablet","Prix d’achat par comprimé",p&&p.pharma?p.buyTablet:"")+
-  '<h2>Prix de vente (FC)</h2>'+f("f_pricebox","Prix de vente par boîte",p&&p.pharma?p.priceBox:"")+
-  f("f_priceblister","Prix de vente par plaquette",p&&p.pharma?p.priceBlister:"")+
-  f("f_pricetablet","Prix de vente par comprimé",p&&p.pharma?p.priceTablet:"")+
-  '<button onclick="saveP()">Valider</button>'+(pf?' <button class="s" onclick="pf=null;render()">Annuler</button>':'')+
-  (ad?'<p class="mut">Les nouvelles quantités seront ajoutées au stock existant.</p>':'')+'</div>';
- }
- return '<div class="card"><h2>'+(nw?"Nouveau produit":ad?"Ajouter du stock":"Modifier le produit")+'</h2><label class="f">N° produit</label><input value="'+(nw?"BQ-"+pad(nextN())+" (automatique)":code(p)+" (ne change jamais)")+'" disabled>'+f("f_nom","Nom du produit",p?p.nom:"",'type="text"')+
- f("f_qg",ad?"Quantité en gros à ajouter":"Quantité en gros",nw||ad?"":sg(p))+f("f_qd",ad?"Quantité en détail à ajouter":"Quantité en détail",nw||ad?"":sd(p))+
- f("f_ag","Prix d’achat en gros",p?AG(p):"")+f("f_ad","Prix d’achat en détail",p?AD(p):"")+f("f_pg","Prix de vente en gros",p?p.gros:"")+f("f_pd","Prix de vente en détail",p?p.detail:"")+
- '<button onclick="saveP()">Valider</button>'+(pf?' <button class="s" onclick="pf=null;render()">Annuler</button>':'')+'</div>';
-}
-function saveP(){
- var m=pf?pf.mode:"new",p=pf?S.items[cur+"_"+pf.n]:null,nom=g("f_nom").trim(),t=Date.now();
- if(!nom)return alert("Le nom du produit est requis.");
- if(m=="new"){var ex=shopItems().filter(function(z){return z.nom.toLowerCase()==nom.toLowerCase()})[0];if(ex){p=ex;m="add"}}
- if(isPh()){
-  var perBox=Math.floor(+g("f_perbox"))|| (p&&p.pharma?p.perBox:0),perBlister=Math.floor(+g("f_perblister"))||(p&&p.pharma?p.perBlister:0);
-  if(perBox<1||perBlister<1)return alert("Indiquez le nombre de plaquettes par boîte et de comprimés par plaquette.");
-  var bx=Math.floor(+g("f_box"))||0,bl=Math.floor(+g("f_blister"))||0,ta=Math.floor(+g("f_tablet"))||0;
-  if(bx<0||bl<0||ta<0)return alert("Les quantités ne peuvent pas être négatives.");
-  var buy=+g("f_buytablet")||0,pb=+g("f_pricebox")||0,pl=+g("f_priceblister")||0,pt=+g("f_pricetablet")||0;
-  if(!(pb>0)&&!(pl>0)&&!(pt>0))return alert("Indiquez au moins un prix de vente.");
-  if(!p){var n=nextN(),sh=S.shops[cur];sh.cnt=n;put("shops",sh);p={id:cur+"_"+n,s:cur,n:n,cid:"c"+t.toString(36)+Math.random().toString(36).slice(2,6),nom:nom,bg:0,base:0,bt:t+1}}
-  var addUnits=bx*perBox*perBlister+bl*perBlister+ta;
-  if(m=="add"&&p.pharma)p.base=phStock(p)+addUnits;
-  else if(m=="add"&&p&&!p.pharma)p.base=sg(p)*perBox*perBlister+sd(p)+addUnits;
-  else {p.base=addUnits}
-  p.bg=0;p.bt=t+1;p.nom=nom;p.pharma=1;p.perBox=perBox;p.perBlister=perBlister;
-  p.buyTablet=buy;p.priceBox=pb;p.priceBlister=pl;p.priceTablet=pt;
-  /* Prix historiques compatibles avec les écrans généraux */
-  p.ag=buy;p.ad=buy;p.ach=buy;p.gros=pb;p.detail=pt;
-  put("items",p);
-  if(addUnits>0&&m!="edit"){var a={id:"a"+t+Math.random().toString(36).slice(2,5),s:cur,n:p.n,nom:p.nom,pc:p.cid,qg:0,qd:addUnits,cout:Math.round(addUnits*buy*100)/100,by:U.nom,d:t,pharma:1,boxes:bx,blisters:bl,tablets:ta};S.achats.push(a);queue("achats/"+a.id,a)}
-  pf=null;render();return;
- }
- var qg=+g("f_qg")||0,qd=+g("f_qd")||0,ag=pv("f_ag",p?AG(p):0),ad=pv("f_ad",p?AD(p):0),pg=pv("f_pg",p?p.gros||0:0),pd=pv("f_pd",p?p.detail:0);
- if(!(pd>0)&&!(pg>0))return alert("Indiquez au moins un prix de vente.");
- if(!p){var n=nextN(),sh=S.shops[cur];sh.cnt=n;put("shops",sh);p={id:cur+"_"+n,s:cur,n:n,cid:"c"+t.toString(36)+Math.random().toString(36).slice(2,6),nom:nom,bg:qg,base:qd,bt:t+1}}
- else if(m=="add"){p.bg=sg(p)+qg;p.base=sd(p)+qd;p.bt=t+1}
- else{p.nom=nom;p.bg=qg;p.base=qd;p.bt=t+1}
- p.ag=ag;p.ad=ad;p.ach=ag;p.gros=pg;p.detail=pd;put("items",p);
- if(m!="edit"&&(qg>0||qd>0)){var a={id:"a"+t+Math.random().toString(36).slice(2,5),s:cur,n:p.n,nom:p.nom,pc:p.cid,qg:qg,qd:qd,cout:Math.round((qg*ag+qd*ad)*100)/100,by:U.nom,d:t};S.achats.push(a);queue("achats/"+a.id,a)}
- pf=null;render();
-}
-function vProduits(){
- var L=list(),h=pform()+'<div class="card"><h2>Mes produits</h2>'+sb();
- L.forEach(function(p){
-  if(p.pharma){var z=phParts(p);h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · Stock : '+stk(p)+'<br>Prix vente : boîte '+fmt(p.priceBox)+' · plaquette '+fmt(p.priceBlister)+' · comprimé '+fmt(p.priceTablet)+'</div></div><button class="sm" onclick="startPf(\'add\','+p.n+')">Ajouter</button><button class="s sm" onclick="startPf(\'edit\','+p.n+')">Modifier</button><button class="r sm" onclick="delProduct(\''+p.id+'\')">Supprimer</button></div>'}
-  else h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> Stock : '+stk(p)+'<br>Achat : '+fmt(AG(p))+' / '+fmt(AD(p))+'<br>Vente : '+fmt(p.gros)+' / '+fmt(p.detail)+' <i>(gros / détail)</i></div></div><button class="sm" onclick="startPf(\'add\','+p.n+')">Ajouter</button><button class="s sm" onclick="startPf(\'edit\','+p.n+')">Modifier</button><button class="r sm" onclick="delProduct(\''+p.id+'\')">Supprimer</button></div>';
- });
- if(!L.length)h+='<p class="mut">Aucun produit.</p>';return h+'</div>';
-}
-function vVendre(){
- var L=list(),h='<div class="card">'+sb()+'<div class="mut">Choisissez un produit, puis indiquez le conditionnement et la quantité à vendre.</div>';
- L.forEach(function(p){
-  if(p.pharma){var z=phParts(p),available=[];
-   if(z.box>0)available.push("Boîtes : "+z.box);if(z.blister>0)available.push("Plaquettes : "+z.blister);if(z.tablet>0)available.push("Comprimés : "+z.tablet);
-   h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+available.join(" · ")+'<br>Boîte '+fmt(p.priceBox)+' | Plaquette '+fmt(p.priceBlister)+' | Comprimé '+fmt(p.priceTablet)+'</div></div><button class="sm" onclick="startSalePh('+p.n+')">Vendre</button></div>';
-  }else{var D=sd(p),G=sg(p);h+='<div class="row"><input type="checkbox" '+(D<=0?"disabled":"")+' onchange="sell('+p.n+')"><div class="g '+(D<=0&&G<=0?"sold":"")+'"><b>'+esc(p.nom)+'</b><div class="mut"><span class="num">'+code(p)+'</span> '+stk(p)+'</div></div><div style="text-align:right"><b>'+fmt(p.detail)+'</b>'+(G>0&&p.gros?'<br><button class="s sm" onclick="sell('+p.n+',1)">Gros '+fmt(p.gros)+'</button>':'')+'</div></div>'}
- });
- if(!L.length)h+='<p class="mut">Aucun produit.</p>';h+='</div>';
- if(salePick){var p=S.items[cur+"_"+salePick.n],typ=salePick.typ||"box",unit={box:"Boîte",blister:"Plaquette",tablet:"Comprimé"}[typ],price=p?({box:p.priceBox,blister:p.priceBlister,tablet:p.priceTablet}[typ]):0;
-  h+='<div class="card"><h2>Vendre : '+esc(p?p.nom:"")+'</h2><label class="f">Vendre par</label><select id="sale_unit" onchange="salePick.typ=this.value;render()"><option value="box" '+(typ=="box"?"selected":"")+'>Boîte</option><option value="blister" '+(typ=="blister"?"selected":"")+'>Plaquette</option><option value="tablet" '+(typ=="tablet"?"selected":"")+'>Comprimé</option></select><label class="f">Quantité à acheter (en chiffres)</label><input id="sale_qty" type="number" min="1" step="1" value="'+(salePick.qty||1)+'" oninput="salePick.qty=this.value;calcPhTotal()"><div class="mut">Prix unitaire : '+fmt(price)+'</div><p class="tot" id="sale_total">Total : '+fmt(price*(+salePick.qty||1))+'</p><button onclick="commitSalePh()">Confirmer la vente</button> <button class="s" onclick="salePick=null;render()">Annuler</button></div>';
- }
- return h;
-}
-function startSalePh(n){salePick={n:n,typ:"box",qty:1};render()}
-function calcPhTotal(){var p=salePick&&S.items[cur+"_"+salePick.n];if(!p)return;var u=g("sale_unit")||salePick.typ,q=Math.max(0,Math.floor(+g("sale_qty")||0)),pr=({box:p.priceBox,blister:p.priceBlister,tablet:p.priceTablet}[u]||0),e=document.getElementById("sale_total");if(e)e.textContent="Total : "+fmt(pr*q)}
-function commitSalePh(){
- var p=salePick&&S.items[cur+"_"+salePick.n];if(!p||!p.pharma)return;
- var typ=g("sale_unit")||salePick.typ,qty=Math.floor(+g("sale_qty")||0);if(qty<1)return alert("Saisissez une quantité valide.");
- var factor=typ=="box"?p.perBox*p.perBlister:typ=="blister"?p.perBlister:1,units=qty*factor,stock=phStock(p);
- if(units>stock)return alert("Stock insuffisant. Disponible : "+stk(p));
- var price=({box:p.priceBox,blister:p.priceBlister,tablet:p.priceTablet}[typ]||0);if(!(price>0))return alert("Le prix de vente pour ce conditionnement n'est pas défini.");
- var x={id:"s"+Date.now()+Math.random().toString(36).slice(2,6),s:p.s,n:p.n,nom:p.nom,prix:price*qty,cost:Math.round(units*(+p.buyTablet||0)*100)/100,qd:units,qg:0,pc:p.cid,by:U.role=="M"?"Commerçant":U.nom,wid:U.id,d:Date.now(),pharma:1,sellUnit:typ,sellQty:qty,unitLabel:typ=="box"?"boîte":typ=="blister"?"plaquette":"comprimé",unitPrice:price};
- S.sales.push(x);queue("ventes/"+x.id,x);salePick=null;render();
-}
-function delProduct(id){
- var p=S.items[id];if(!p||!(U.role=="M"||U.role=="A"))return;
- if(!confirm("Archiver le produit « "+p.nom+" » ? Les anciennes ventes seront conservées."))return;
- p.x=1;put("items",p);if(pf&&pf.n==p.n)pf=null;render();
-}
-function shopItems(){return Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return p.s==cur&&!p.x})}
-function delSale(id){
- var x=S.sales.filter(function(z){return z.id==id})[0];if(!x||!(U.role=="M"||U.role=="A"))return;
- if(!confirm("Supprimer cette vente ? Le stock correspondant sera automatiquement rétabli."))return;
- S.sales=S.sales.filter(function(z){return z.id!=id});queue("ventes/"+id,{id:id,_deleted:true,u:Date.now()});render();
-}
-function editSale(id){
- var x=S.sales.filter(function(z){return z.id==id})[0];if(!x||!(U.role=="M"||U.role=="A"))return;
- var v=prompt("Modifier le montant de cette vente (FC). La quantité et le stock ne changeront pas.",x.prix);
- if(v===null)return;var n=+v;if(!(n>=0))return alert("Montant invalide.");x.prix=n;x.u=Date.now();queue("ventes/"+id,x);render();
-}
-function vVentes(){
- var M=U.role=="M"||U.role=="A",L=S.sales.filter(function(s){return (U.role=="A"||s.s==cur)&&(M||s.wid==U.id)}).sort(function(a,b){return b.d-a.d}),tot=0,ben=0;
- L.forEach(function(s){tot+=s.prix;ben+=s.prix-(s.cost||0)});
- var h='<div class="card"><p class="tot">Total ventes : '+fmt(tot)+'</p>'+(M?'<div class="mut">Marge brute estimée : '+fmt(ben)+'</div>':'')+'</div><div class="card">';
- L.slice(0,300).forEach(function(s){
-  var d=new Date(s.d),it=S.items[s.s+"_"+s.n],desc=s.pharma?(s.sellQty+" "+s.unitLabel+(s.sellQty>1?"s":"")):qtxt(s.qg||0,s.qg?(s.qd||0):(s.qd==null?1:s.qd));
-  h+='<div class="row"><div class="g"><b>'+esc(s.nom)+'</b><div class="mut">'+(it?code(it):"")+' · '+esc(desc)+' · '+esc(s.by)+' · '+d.toLocaleDateString("fr-FR")+' '+d.toLocaleTimeString("fr-FR",{hour:"2-digit",minute:"2-digit"})+'</div></div><div style="text-align:right"><b>'+fmt(s.prix)+'</b>'+(M?'<br><button class="s sm" onclick="editSale(\''+s.id+'\')">Modifier</button> <button class="r sm" onclick="delSale(\''+s.id+'\')">Supprimer</button>':'')+'</div></div>';
- });
- if(!L.length)h+='<p class="mut">Aucune vente.</p>';return h+'</div>';
-}
-
-/* Synchronisation des modifications/suppressions de ventes entre appareils */
-HD.ventes=function(sn){
- var changed=0;
- sn.docs.forEach(function(doc){
-  var v=doc.data();if(!v||!v.id)return;
-  var i=S.sales.findIndex(function(x){return x.id==v.id});
-  if(v._deleted){if(i>=0){S.sales.splice(i,1);changed=1}return}
-  if(i<0){S.sales.push(v);changed=1}
-  else if((v.u||v.d||0)>(S.sales[i].u||S.sales[i].d||0)){S.sales[i]=v;changed=1}
- });
- if(changed){save();repaint()}
-};
-
-/* Admin : accès global en lecture/gestion des produits et ventes, sans déplacer les données */
-function aAllProducts(){
- var L=Object.keys(S.items).map(function(k){return S.items[k]}).filter(function(p){return !p.x}),h=(pf?pform():'')+'<div class="card"><h2>Tous les produits</h2>';
- L.forEach(function(p){var sh=S.shops[p.s],m=sh&&S.merchants[sh.mid];h+='<div class="row"><div class="g"><b>'+esc(p.nom)+'</b><div class="mut">'+code(p)+' · '+esc(sh?sh.nom:"Établissement supprimé")+' · '+esc(m?m.nom:"")+'<br>'+stk(p)+'</div></div><button class="s sm" onclick="adminEditProduct(\''+p.s+'\','+p.n+')">Modifier</button><button class="r sm" onclick="delProductAdmin(\''+p.id+'\')">Supprimer</button></div>'});
- if(!L.length)h+='<p class="mut">Aucun produit enregistré.</p>';return h+'</div>';
-}
-function adminEditProduct(shop,n){cur=shop;pf={mode:"edit",n:n};rAdmin()}
-function delProductAdmin(id){var p=S.items[id];if(!p)return;if(!confirm("Archiver « "+p.nom+" » ?"))return;p.x=1;put("items",p);render()}
-function aAllSales(){var old=cur,h='<div class="card"><h2>Toutes les ventes</h2>';var L=S.sales.slice().sort(function(a,b){return b.d-a.d});L.slice(0,500).forEach(function(x){var sh=S.shops[x.s],m=sh&&S.merchants[sh.mid];h+='<div class="row"><div class="g"><b>'+esc(x.nom)+'</b><div class="mut">'+esc(sh?sh.nom:"")+' · '+esc(m?m.nom:"")+' · '+new Date(x.d).toLocaleString("fr-FR")+'</div></div><b>'+fmt(x.prix)+'</b><button class="s sm" onclick="editSale(\''+x.id+'\')">Modifier</button><button class="r sm" onclick="delSale(\''+x.id+'\')">Supprimer</button></div>'});if(!L.length)h+='<p class="mut">Aucune vente.</p>';return h+'</div>'}
-var _oldRAdmin=rAdmin;
-function rAdmin(){
- setAc("ad");if(["merchants","shops","apercu","maj","allproducts","allsales"].indexOf(tab)<0)tab="merchants";
- var names=[["merchants","Commerçants"],["shops","Établissements"],["allproducts","Produits"],["allsales","Ventes"],["apercu","Aperçu"],["maj","Mise à jour"]];
- var h=head()+tabs(names)+({merchants:aMer,shops:aSh,apercu:aAp,maj:aMaj,allproducts:aAllProducts,allsales:aAllSales})[tab]();$(h);setTimeout(stat,0);
-}
-
 load();pull();
 if(S.admin)login();else{$('<div class="card"><h1>Chargement…</h1><p class="mut">Recherche des données en ligne.</p></div>');
 setTimeout(function(){chkUpd(0)},4000);setInterval(function(){chkUpd(0)},1800000);
